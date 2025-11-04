@@ -1,0 +1,34 @@
+# 1) Flutter sees your devices?
+# 2) Xcode (most reliable for physical devices)
+# 3) Extra health check (useful if nothing shows)
+
+flutter devices
+xcrun xctrace list devices
+flutter doctor -v
+
+
+# Build once and install:
+flutter build ios --release
+flutter install -d 00008110-001064683601801E
+
+
+# Force a clean reinstall:
+flutter build ios --release
+xcrun simctl uninstall 00008110-001064683601801E com.topository.hindialphabet
+flutter install -d 00008110-001064683601801E
+
+
+# Clean Flutter + Xcode caches
+# Re-get packages
+# Rebuild icons if you used flutter_launcher_icons
+
+flutter clean
+flutter pub get
+dart run flutter_launcher_icons
+
+
+# Allow outbound network temporarily
+
+sudo spctl --master-disable
+sudo spctl --master-enable
+

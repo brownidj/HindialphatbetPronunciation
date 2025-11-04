@@ -35,14 +35,14 @@ class PrefsService {
   Future<int> loadRate({int def = kDefaultTtsRateWpm}) async {
     final p = await SharedPreferences.getInstance();
     final v = p.getInt(_kTtsRateWpm) ?? def;
-    final clamped = v.clamp(10, 210).toInt();
+    final clamped = v.clamp(60, 220).toInt();
     debugPrint('Loaded speech rate: $clamped WPM');
     return clamped;
   }
 
   Future<void> saveRate(int value) async {
     final p = await SharedPreferences.getInstance();
-    final clamped = value.clamp(10, 210).toInt();
+    final clamped = value.clamp(60, 220).toInt();
     await p.setInt(_kTtsRateWpm, clamped);
     debugPrint('Saved speech rate: $clamped WPM');
   }
@@ -65,6 +65,17 @@ class PrefsService {
   Future<void> saveDelayMs(int value) async {
     final p = await SharedPreferences.getInstance();
     await p.setInt(_kTtsDelaySec, value);
+  }
+
+  Future<int> loadInfoDelayMs({required int def}) async {
+    final sp = await SharedPreferences.getInstance();
+    final v = sp.getInt('infoDelayMs') ?? def;
+    return v;
+  }
+
+  Future<void> saveInfoDelayMs(int value) async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.setInt('infoDelayMs', value);
   }
 
   // ---- Continuous auto-play ----

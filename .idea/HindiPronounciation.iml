@@ -18,6 +18,17 @@
       <excludeFolder url="file://$MODULE_DIR$/flutter/hindi_alphabet/macos/Flutter/ephemeral/.symlinks/plugins/shared_preferences_foundation/example/.dart_tool" />
       <excludeFolder url="file://$MODULE_DIR$/flutter/hindi_alphabet/macos/Flutter/ephemeral/.symlinks/plugins/shared_preferences_foundation/example/.pub" />
       <excludeFolder url="file://$MODULE_DIR$/flutter/hindi_alphabet/macos/Flutter/ephemeral/.symlinks/plugins/shared_preferences_foundation/example/build" />
+      <excludeFolder url="file://$MODULE_DIR$/.idea/libraries" />
+      <excludeFolder url="file://$MODULE_DIR$/flutter/hindi_alphabet/.idea" />
+      <excludeFolder url="file://$MODULE_DIR$/flutter/hindi_alphabet/flutter/hindi_alphabet/build" />
+      <excludeFolder url="file://$MODULE_DIR$/flutter/hindi_alphabet/ios/.symlinks" />
+      <excludeFolder url="file://$MODULE_DIR$/flutter/hindi_alphabet/ios/Flutter/ephemeral" />
+      <excludeFolder url="file://$MODULE_DIR$/flutter/hindi_alphabet/ios/Pods" />
+      <excludeFolder url="file://$MODULE_DIR$/flutter/hindi_alphabet/ios/Runner.xcodeproj/project.xcworkspace/xcuserdata" />
+      <excludeFolder url="file://$MODULE_DIR$/flutter/hindi_alphabet/ios/Runner.xcworkspace/xcuserdata" />
+      <excludeFolder url="file://$MODULE_DIR$/flutter/hindi_alphabet/ios/build" />
+      <excludeFolder url="file://$MODULE_DIR$/flutter/hindi_alphabet/macos/Flutter/ephemeral" />
+      <excludeFolder url="file://$MODULE_DIR$/flutter/hindi_alphabet/macos/Pods" />
     </content>
     <orderEntry type="jdk" jdkName="Python 3.13 (HindiPronounciation)" jdkType="Python SDK" />
     <orderEntry type="sourceFolder" forTests="false" />

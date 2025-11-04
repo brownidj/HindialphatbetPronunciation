@@ -43,3 +43,8 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Google Cloud TTS key
+keys/
+google_tts_key.json
+assets/keys/google_tts_key.json

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -90,6 +91,16 @@ class _HomePageState extends State<HomePage> {
   bool _isPlaying = false;
   bool _slowMode = false;
   bool _autoMode = false;
+  // After first manual Play, enable auto-play after navigation
+  bool _playedOnce = false;
+  // --- Info Delay gate state ---
+  bool _infoGateOpen = true;    // when false, only type+symbol show; TTS blocked
+  // Countdown under big symbol while gate is closed
+  int _infoRemainingMs = 0;
+  Timer? _infoCountdownTimer;
+  Timer? _infoGateTimer;        // opens gate after Info Delay
+  Timer? _navAutoTimer;
+  Timer? _autoAdvanceTimer;
 
   // Track visible indices and counts for vowels/consonants.
   List<int> _visible = [];
@@ -107,19 +118,30 @@ class _HomePageState extends State<HomePage> {
         final savedMode = await widget.prefs.loadMode(def: 'both');
         if (mounted) setState(() => _mode = savedMode);
 
+        // Rebuild visible set to honor saved mode on first load
+        _rebuildVisible();
+        if (mounted && _visible.isNotEmpty) {
+          setState(() {
+            // Ensure index is a valid member of the visible subset
+            index = _visible.first;
+          });
+        }
+
         // Initialize TTS
         await widget.tts.init();
 
         // Load preferences for repeats, delay, and rate
-        final r = await widget.prefs.loadRepeats(def: 2);
-        final dMs = await widget.prefs.loadDelayMs(def: 2000);
-        final rWpm = await widget.prefs.loadRate(def: 160);
+        final r     = await widget.prefs.loadRepeats(def: 2);
+        final dMs   = await widget.prefs.loadDelayMs(def: 2000);
+        final rWpm  = await widget.prefs.loadRate(def: 160);
+        final infoMs = await widget.prefs.loadInfoDelayMs(def: 10000); // default 10s on first run
 
         if (mounted) {
           setState(() {
-            _repeats = r.clamp(1, 10);
-            _delayMs = dMs.clamp(500, 5000);
-            _rateWpm = rWpm.clamp(10, 210);
+            _repeats  = r.clamp(1, 10);
+            _delayMs  = dMs.clamp(500, 5000);
+            _rateWpm  = rWpm.clamp(60, 220);
+            _infoDelayMs = infoMs.clamp(0, 20000);                   // ← clamp here
           });
         }
 
@@ -127,6 +149,9 @@ class _HomePageState extends State<HomePage> {
         widget.tts.rateWpm = _rateWpm;
         widget.tts.repeats = _repeats;
         widget.tts.gap = Duration(milliseconds: _delayMs);
+
+        // Initialize info gate for the first letter
+        _resetInfoGateForCurrentLetter();
 
         debugPrint(
             'Loaded TTS prefs -> rate=$_rateWpm WPM, repeats=$_repeats, delay=$_delayMs ms, mode=$_mode');
@@ -162,7 +187,14 @@ class _HomePageState extends State<HomePage> {
     if (_visible.isEmpty) {
       _visible = List<int>.generate(widget.letters.length, (i) => i);
     }
-    if (index >= _visible.length) index = 0;
+    // Ensure index points to a member of the visible subset
+    if (_visible.isNotEmpty) {
+      if (!_visible.contains(index)) {
+        index = _visible.first;
+      }
+    } else {
+      index = 0;
+    }
     setState(() {});
   }
 
@@ -179,6 +211,38 @@ class _HomePageState extends State<HomePage> {
     return s;
   }
 
+  void _startInfoCountdown(int ms) {
+    _infoCountdownTimer?.cancel();
+    // Only show countdown when delay is at least 3 seconds and not in auto mode
+    if (ms < 3000 || _autoMode) {
+      setState(() => _infoRemainingMs = 0);
+      return;
+    }
+    setState(() => _infoRemainingMs = ms);
+    _infoCountdownTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (_infoGateOpen) {
+        t.cancel();
+        setState(() => _infoRemainingMs = 0);
+        return;
+      }
+      final next = _infoRemainingMs - 1000;
+      setState(() => _infoRemainingMs = next > 0 ? next : 0);
+      if (_infoRemainingMs <= 0) t.cancel();
+    });
+  }
+
+  void _clearInfoCountdown() {
+    _infoCountdownTimer?.cancel();
+    _infoCountdownTimer = null;
+    if (mounted && _infoRemainingMs != 0) {
+      setState(() => _infoRemainingMs = 0);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_visible.isEmpty) {
@@ -192,6 +256,13 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 48,
+        leading: Builder(
+          builder: (context) => IconButton(
+            icon: const Icon(Icons.menu),
+            tooltip: 'Menu',
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          ),
+        ),
         title: const Text('Hindi Alphabet'),
       ),
       // Drawer with compact Playback Timing layout (use OPTION_COMPACT_LAYOUT markers to toggle standard vs compact)
@@ -200,133 +271,14 @@ class _HomePageState extends State<HomePage> {
           child: ListView(
             padding: EdgeInsets.zero,
             children: [
-              const DrawerHeader(
-                decoration: BoxDecoration(color: Colors.blueGrey),
-                child: Text(
-                  'Menu',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600),
+              Container(
+                color: Colors.blueGrey,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: const Text('Menu',
+                  style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w600),
                 ),
               ),
 
-              // ===== Mode selection group with counts (compact horizontal layout) -- moved to top =====
-              const Padding(
-                //  this.left, this.top, this.right, this.bottom
-                padding: EdgeInsets.fromLTRB(8, 8, 8, 2),
-                child: Text(
-                  'Mode',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                ),
-              ),
-              Padding(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    Tooltip(
-                      message: 'Vowels ($_vowelCount)',
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Radio<String>(
-                            materialTapTargetSize:
-                            MaterialTapTargetSize.shrinkWrap,
-                            visualDensity: VisualDensity.compact,
-                            value: 'vowels',
-                            groupValue: _mode,
-                            onChanged: (v) {
-                              setState(() {
-                                _mode = v!;
-                              });
-                              _rebuildVisible();
-                              // persist mode selection
-                              widget.prefs.saveMode(_mode);
-                              // jump to first item of new filter set
-                              if (_visible.isNotEmpty) {
-                                setState(() {
-                                  index = _visible.first;
-                                });
-                              }
-                              Navigator.of(context).maybePop();
-                            },
-                          ),
-                          const Text('स्वर', style: TextStyle(fontSize: 13)),
-                        ],
-                      ),
-                    ),
-                    Tooltip(
-                      message: 'Consonants ($_consonantCount)',
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Radio<String>(
-                            materialTapTargetSize:
-                            MaterialTapTargetSize.shrinkWrap,
-                            visualDensity: VisualDensity.compact,
-                            value: 'consonants',
-                            groupValue: _mode,
-                            onChanged: (v) {
-                              setState(() {
-                                _mode = v!;
-                              });
-                              _rebuildVisible();
-                              // persist mode selection
-                              widget.prefs.saveMode(_mode);
-                              // jump to first item of new filter set
-                              if (_visible.isNotEmpty) {
-                                setState(() {
-                                  index = _visible.first;
-                                });
-                              }
-                              Navigator.of(context).maybePop();
-                            },
-                          ),
-                          const Text('व्यंजन', style: TextStyle(
-                              fontSize: 13)),
-                        ],
-                      ),
-                    ),
-                    Tooltip(
-                      message: 'Both vowels and consonants',
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Radio<String>(
-                            materialTapTargetSize:
-                            MaterialTapTargetSize.shrinkWrap,
-                            visualDensity: VisualDensity.compact,
-                            value: 'both',
-                            groupValue: _mode,
-                            onChanged: (v) {
-                              setState(() {
-                                _mode = v!;
-                              });
-                              _rebuildVisible();
-                              // persist mode selection
-                              widget.prefs.saveMode(_mode);
-                              // jump to first item of new filter set
-                              if (_visible.isNotEmpty) {
-                                setState(() {
-                                  index = _visible.first;
-                                });
-                              }
-                              Navigator.of(context).maybePop();
-                            },
-                          ),
-                          const Text('दोनों', style: TextStyle(fontSize: 13)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.only(top: 8.0),
-                child: Divider(height: 2, thickness: 0.6),
-              ),
 
               // ===== WPM SLIDER START =====
               const Padding(
@@ -345,22 +297,21 @@ class _HomePageState extends State<HomePage> {
                     const Icon(Icons.speed, size: 20),
                     Expanded(
                       child: Slider(
-                        min: 10,
-                        max: 210,
-                        // 20-WPM increments across 10..190 → (190-10)/20 = 9 divisions
+                        min: 60,
+                        max: 220,
                         divisions: 5,
-                        value: _rateWpm.clamp(10, 210).toDouble(),
+                        value: _rateWpm.clamp(60, 220).toDouble(),
                         label: '$_rateWpm WPM',
                         onChanged: _isPlaying
                             ? null
                             : (v) {
                           setState(
-                                  () => _rateWpm = v.round().clamp(10, 210));
+                                  () => _rateWpm = v.round().clamp(60, 220));
                           // Apply live so the user hears the change immediately
                           widget.tts.rateWpm = _rateWpm;
                         },
                         onChangeEnd: (v) async {
-                          final next = v.round().clamp(10, 210);
+                          final next = v.round().clamp(60, 220);
                           await widget.prefs.saveRate(next); // ← persist
                           widget.tts.rateWpm =
                               next; // ensure engine is in sync
@@ -388,7 +339,7 @@ class _HomePageState extends State<HomePage> {
               const Padding(
                 padding: EdgeInsets.fromLTRB(8, 8, 8, 2),
                 child: Text(
-                  'Playback Timing',
+                  'Repeats & Playback Timing',
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                 ),
               ),
@@ -483,6 +434,45 @@ class _HomePageState extends State<HomePage> {
                               _changeDelayMs(
                                   (_delayMs + 500).clamp(500, 5000)),
                         ),
+
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              // Info Delay control row (2000ms steps, 0..20000ms)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Info Delay (0 - 20 sec)'),
+                    Row(
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.remove, size: 18),
+                          tooltip: 'Decrease info delay',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                          visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                          onPressed: _isPlaying
+                              ? null
+                              : () => _changeInfoDelayMs((_infoDelayMs - 2000).clamp(0, 20000)),
+                        ),
+                        const SizedBox(width: 6),
+                        Text('${(_infoDelayMs / 1000).toStringAsFixed(1)} sec',
+                            style: const TextStyle(fontWeight: FontWeight.w600)),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          icon: const Icon(Icons.add, size: 18),
+                          tooltip: 'Increase info delay',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                          visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                          onPressed: _isPlaying
+                              ? null
+                              : () => _changeInfoDelayMs((_infoDelayMs + 2000).clamp(0, 20000)),
+                        ),
                       ],
                     ),
                   ],
@@ -514,6 +504,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
+      drawerEnableOpenDragGesture: true,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -528,25 +519,108 @@ class _HomePageState extends State<HomePage> {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Mode indicator with tooltip
+                      // Mode selection radio buttons (compact, with tooltips)
                       Padding(
-                        padding: const EdgeInsets.only(top: 4.0, bottom: 4.0),
-                        child: Tooltip(
-                          message: _mode == 'vowels'
-                              ? 'Vowels'
-                              : _mode == 'consonants'
-                              ? 'Consonants'
-                              : 'Both vowels and consonants',
-                          child: Text(
-                            _mode == 'vowels'
-                                ? 'स्वर'
-                                : _mode == 'consonants'
-                                ? 'व्यंजन'
-                                : 'दोनों',
-                            style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w500),
-                            textAlign: TextAlign.center,
-                          ),
+                        padding: const EdgeInsets.only(top: 6.0, bottom: 6.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Tooltip(
+                              message: 'Vowels ($_vowelCount)',
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Radio<String>(
+                                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                                    value: 'vowels',
+                                    groupValue: _mode,
+                                    onChanged: (v) {
+                                      setState(() => _mode = v!);
+                                      _rebuildVisible();
+                                      widget.prefs.saveMode(_mode);
+                                      if (_visible.isNotEmpty) {
+                                        setState(() => index = _visible.first);
+                                      }
+                                    },
+                                  ),
+                                  const Text('स्वर', style: TextStyle(fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Tooltip(
+                              message: 'Consonants ($_consonantCount)',
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Radio<String>(
+                                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                                    value: 'consonants',
+                                    groupValue: _mode,
+                                    onChanged: (v) {
+                                      setState(() => _mode = v!);
+                                      _rebuildVisible();
+                                      widget.prefs.saveMode(_mode);
+                                      if (_visible.isNotEmpty) {
+                                        setState(() => index = _visible.first);
+                                      }
+                                    },
+                                  ),
+                                  const Text('व्यंजन', style: TextStyle(fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Tooltip(
+                              message: 'Both vowels and consonants',
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Radio<String>(
+                                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                                    value: 'both',
+                                    groupValue: _mode,
+                                    onChanged: (v) {
+                                      setState(() => _mode = v!);
+                                      _rebuildVisible();
+                                      widget.prefs.saveMode(_mode);
+                                      if (_visible.isNotEmpty) {
+                                        setState(() => index = _visible.first);
+                                      }
+                                    },
+                                  ),
+                                  const Text('दोनों', style: TextStyle(fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Tooltip(
+                              message: 'Consonant + Vowel combos',
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Radio<String>(
+                                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                                    value: 'combos',
+                                    groupValue: _mode,
+                                    onChanged: (v) {
+                                      setState(() => _mode = v!);
+                                      _rebuildVisible();
+                                      widget.prefs.saveMode(_mode);
+                                      if (_visible.isNotEmpty) {
+                                        setState(() => index = _visible.first);
+                                      }
+                                    },
+                                  ),
+                                  const Text('संयुक्ताक्षर', style: TextStyle(fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       // Big symbol, responsive font size
@@ -573,118 +647,140 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
                       const SizedBox(height: 6),
-
-                      // Pronunciation + approx
-                      Container(
-                        // decoration: BoxDecoration(
-                        //     border: Border.all(
-                        //         color: Colors.orangeAccent, width: 1)),
-                        // padding: const EdgeInsets.all(4),
+                      if (!_infoGateOpen && _infoRemainingMs >= 3000)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2.0, bottom: 4.0),
                           child: Text(
-                            "English: ${letter.pronunciation}",
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.w600),
-                          )),
-
-                      // const SizedBox(height: 8),
-                      Container(
-                        // decoration: BoxDecoration(
-                        //     border: Border.all(
-                        //         color: Colors.orangeAccent, width: 1)),
-                        // padding: const EdgeInsets.all(4),
-                        child: Text(
-                          "Say: ${letter.englishApprox}",
-                          style: const TextStyle(fontSize: 18),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-
-                      if (formattedHint != null)
-                        Container(
-                          // decoration: BoxDecoration(
-                          //     border: Border.all(
-                          //         color: Colors.orangeAccent, width: 1)),
-                          padding: const EdgeInsets.all(4),
-                          child: Text(
-                            'Hint: $formattedHint',
+                            'Remember the character and listen:  ${(_infoRemainingMs / 1000).ceil()}…',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey.shade700,
+                              fontWeight: FontWeight.w600,
+                            ),
                             textAlign: TextAlign.center,
                           ),
                         ),
-
-                      if (letter.imageFileName != null)
-                        Container(
-                          alignment: Alignment.center,
-                          child: SizedBox(
-                            height: 220,
-                            child: Center(
-                              child: Image.asset(
-                                letter.imageFileName!,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) =>
-                                const SizedBox.shrink(),
+                      Column(
+                        children: [
+                          // ───── Group 1: Pronunciation block (shows after Info Delay) ─────
+                          Visibility(
+                            visible: _infoGateOpen,
+                            maintainState: true,
+                            maintainAnimation: true,
+                            maintainSize: true,
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.blueGrey.shade50,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    "English: ${letter.pronunciation}",
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                                  ),
+                                  Text(
+                                    "Say: ${letter.englishApprox}",
+                                    style: const TextStyle(fontSize: 18),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  if (formattedHint != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        'Hint: $formattedHint',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(fontSize: 16),
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                           ),
-                        ),
 
-                      if (letter.example != null)
-                        Text(
-                          letter.example!,
-                          style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w600),
-                          textAlign: TextAlign.center,
-                        ),
-
-                      const SizedBox(height: 4),
-
-                      // Dependent form info (matra) — show when available
-                      if (letter.dependentForm != null &&
-                          letter.dependentForm!.trim().isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4.0),
-                          child: RichText(
-                            textAlign: TextAlign.center,
-                            text: TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: 'Dependent form: ',
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.black,
-                                  ),
-                                ),
-                                TextSpan(
-                                  text: letter.dependentForm ?? '',
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.black,
-                                  ),
-                                ),
-                              ],
+                          // ───── Group 2: Example block (shows only after TTS completes) ─────
+                          Visibility(
+                            visible: _exampleGateOpen,
+                            maintainState: true,
+                            maintainAnimation: true,
+                            maintainSize: true,
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade50,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Column(
+                                children: [
+                                  if (letter.imageFileName != null)
+                                    SizedBox(
+                                      height: 220,
+                                      child: Center(
+                                        child: Image.asset(
+                                          letter.imageFileName!,
+                                          fit: BoxFit.contain,
+                                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                        ),
+                                      ),
+                                    ),
+                                  if (letter.example != null)
+                                    Text(
+                                      letter.example!,
+                                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  if (letter.dependentForm != null &&
+                                      letter.dependentForm!.trim().isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4.0),
+                                      child: RichText(
+                                        textAlign: TextAlign.center,
+                                        text: TextSpan(
+                                          children: [
+                                            const TextSpan(
+                                              text: 'Dependent form: ',
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w500,
+                                                color: Colors.black,
+                                              ),
+                                            ),
+                                            TextSpan(
+                                              text: letter.dependentForm ?? '',
+                                              style: const TextStyle(
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.w600,
+                                                color: Colors.black,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  if (letter.dependentFormExample != null &&
+                                      letter.dependentFormExample!.trim().isNotEmpty &&
+                                      letter.dependentFormExample!.toLowerCase() != 'none' &&
+                                      letter.dependentFormExample! != 'None.')
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4.0),
+                                      child: Text(
+                                        'Example: ${letter.dependentFormExample}',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                            fontSize: 14, fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-
-                      if (letter.dependentFormExample != null &&
-                          letter.dependentFormExample!.trim().isNotEmpty &&
-                          letter.dependentFormExample!.toLowerCase() !=
-                              'none' &&
-                          letter.dependentFormExample! != 'None.')
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4.0),
-                          child: Text(
-                            'Example: ${letter.dependentFormExample}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-
-                      // Add a bit of bottom padding so content doesn't collide with bottom bar
-                      const SizedBox(height: 16),
+                          const SizedBox(height: 16),
+                        ],
+                      )
                     ],
                   ),
                 ),
@@ -709,7 +805,7 @@ class _HomePageState extends State<HomePage> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 20, vertical: 10),
                   ),
-                  onPressed: !_isPlaying ? _prevLetter : null,
+                  onPressed: (!_isPlaying && !_autoMode) ? _prevLetter : null,
                   child: const Icon(Icons.chevron_left, size: 30),
                 ),
               ),
@@ -721,10 +817,10 @@ class _HomePageState extends State<HomePage> {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 20, vertical: 10),
                 ),
-                onPressed: _isPlaying ? null : _playSound,
-                child: const Text(
-                  'Play',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                onPressed: (!_isPlaying && !_autoMode) ? _playSound : null,
+                child: Text(
+                  _playedOnce ? 'Repeat' : 'Play',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
               ),
               const SizedBox(width: 12),
@@ -737,7 +833,7 @@ class _HomePageState extends State<HomePage> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 20, vertical: 10),
                   ),
-                  onPressed: !_isPlaying ? _nextLetter : null,
+                  onPressed: (!_isPlaying && !_autoMode) ? _nextLetter : null,
                   child: const Icon(Icons.chevron_right, size: 30),
                 ),
               ),
@@ -747,23 +843,20 @@ class _HomePageState extends State<HomePage> {
                 message: 'Slower playback - click on/off',
                 child: TextButton(
                   style: ButtonStyle(
-                    backgroundColor: MaterialStateProperty.resolveWith<
-                        Color?>(
-                          (states) {
-                        if (states.contains(MaterialState.disabled)) {
+                    backgroundColor: WidgetStateProperty.resolveWith<Color?>(
+                      (states) {
+                        if (states.contains(WidgetState.disabled)) {
                           return Colors.grey.shade200;
                         }
                         return _slowMode ? Colors.indigo.shade100 : null;
                       },
                     ),
-                    foregroundColor: MaterialStateProperty.resolveWith<
-                        Color?>(
-                          (states) {
-                        if (states.contains(MaterialState.disabled)) {
+                    foregroundColor: WidgetStateProperty.resolveWith<Color?>(
+                      (states) {
+                        if (states.contains(WidgetState.disabled)) {
                           return Colors.grey;
                         }
-                        return _slowMode ? Colors.indigo.shade900 : Colors
-                            .indigo;
+                        return _slowMode ? Colors.indigo.shade900 : Colors.indigo;
                       },
                     ),
                   ),
@@ -772,29 +865,18 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
               const SizedBox(width: 12),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'Auto',
-                    style: TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w600),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.only(top: 0),
-                    child: Radio<bool>(
-                      value: true,
-                      groupValue: _autoMode,
-                      visualDensity: VisualDensity(horizontal: 0, vertical: -4),
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      onChanged: (v) {
-                        setState(() {
-                          _autoMode = !_autoMode;
-                        });
-                      },
-                    ),
-                  ),
-                ],
+              ChoiceChip(
+                label: const Text(
+                  'Auto',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                selected: _autoMode,
+                selectedColor: Color(0xFFE8EAF6), // indigo.shade100 equivalent without dependency
+                labelStyle: TextStyle(
+                  color: _autoMode ? const Color(0xFF1A237E) : Colors.indigo, // shade900 vs base
+                  fontWeight: FontWeight.w600,
+                ),
+                onSelected: (_) => _toggleAuto(),
               ),
             ],
           ),
@@ -802,21 +884,42 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
-
-  void _play() async {
+  Future<void> _play() async {
+    // If gate is closed and there is a non-zero Info Delay, wait, then open and continue.
+    if (!_infoGateOpen && _infoDelayMs > 0) {
+      debugPrint('Play pressed with gate CLOSED -> waiting InfoDelay=$_infoDelayMs ms before reveal + TTS');
+      _infoGateTimer?.cancel();
+      _startInfoCountdown(_infoDelayMs);            // ← start countdown
+      await Future.delayed(Duration(milliseconds: _infoDelayMs));
+      if (!mounted) return;
+      _clearInfoCountdown();                        // ← hide countdown
+      setState(() {
+        _infoGateOpen = true;                       // reveal info
+      });
+    }
     if (_isPlaying) {
       debugPrint('TTS already playing; ignoring Play tap');
       return;
     }
-    setState(() => _isPlaying = true);
+    setState(() {
+      _playedOnce = true;
+      _isPlaying = true;
+    });
     try {
-      // Push latest timing to TTS
-      widget.tts.rateWpm = _rateWpm.clamp(10, 210);
+      widget.tts.rateWpm = _rateWpm.clamp(60, 220);
       widget.tts.repeats = _repeats;
       widget.tts.gap = Duration(milliseconds: _delayMs);
     } catch (_) {}
+
     try {
+      // ⬇️ Unified pre-TTS pause
+      debugPrint('Pre-TTS pause: waiting $_delayMs ms before speaking.');
+      await Future.delayed(Duration(milliseconds: _delayMs));
+
       await widget.tts.speakRepeats(widget.letters[index].symbol);
+      if (mounted) {
+        setState(() => _exampleGateOpen = true); // reveal examples only after TTS
+      }
     } catch (e, stack) {
       debugPrint('Error during TTS playback: $e');
       debugPrint('$stack');
@@ -836,6 +939,13 @@ class _HomePageState extends State<HomePage> {
     final currentPos = _visible.indexOf(cur);
     final prevPos = (currentPos - 1 + _visible.length) % _visible.length;
     setState(() => index = _visible[prevPos]);
+    _resetInfoGateForCurrentLetter();
+    if (_autoMode) {
+      _maybeAutoPlayAfterNavigate();
+    } else {
+      // Start the Info Delay sequence then play.
+      _play();
+    }
   }
 
   void _next() {
@@ -849,6 +959,87 @@ class _HomePageState extends State<HomePage> {
     final currentPos = _visible.indexOf(cur);
     final nextPos = (currentPos + 1) % _visible.length;
     setState(() => index = _visible[nextPos]);
+    _resetInfoGateForCurrentLetter();
+    if (_autoMode) {
+      _maybeAutoPlayAfterNavigate();
+    } else {
+      // Start the Info Delay sequence then play.
+      _play();
+    }
+  }
+
+  void _maybeAutoPlayAfterNavigate() {
+    if (_autoMode) return;
+    if (!_playedOnce || _isPlaying) return;
+    // Cancel any pending auto-play to debounce rapid navigation taps
+    _navAutoTimer?.cancel();
+    final ms = (_delayMs ~/ 2);
+    final clamped = ms < 0 ? 0 : (ms > 10000 ? 10000 : ms);
+    _navAutoTimer = Timer(Duration(milliseconds: clamped), () {
+      if (!mounted || _isPlaying) return;
+      _play();
+    });
+  }
+
+  void _resetInfoGateForCurrentLetter() {
+    _infoGateTimer?.cancel();
+    _clearInfoCountdown();
+    final shouldOpen = _infoDelayMs == 0;
+    debugPrint('InfoGate reset (no timer): delay=$_infoDelayMs ms -> ${shouldOpen ? 'OPEN' : 'CLOSED'}');
+    setState(() {
+      _infoGateOpen = shouldOpen;   // Pronunciation group may show immediately if delay == 0
+      _exampleGateOpen = false;     // Example group always closed until TTS completes
+    });
+  }
+
+
+  void _toggleAuto() {
+    setState(() {
+      _autoMode = !_autoMode;
+    });
+    if (_autoMode) {
+      _startAutoAdvance();
+    } else {
+      _stopAutoAdvance();
+    }
+  }
+
+  void _startAutoAdvance() {
+    _autoAdvanceTimer?.cancel();
+    void _cycle() async {
+      if (!mounted || !_autoMode) return;
+      if (_isPlaying) {
+        // If TTS is in progress, check again shortly.
+        _autoAdvanceTimer = Timer(const Duration(milliseconds: 150), _cycle);
+        return;
+      }
+      // Advance symbol, then play audio and wait until it finishes.
+      _next();
+      // Wait for the Info gate before starting playback in Auto mode
+      if (!_infoGateOpen) {
+        while (mounted && _autoMode && !_infoGateOpen) {
+          await Future.delayed(const Duration(milliseconds: 50));
+        }
+      }
+      await _play();
+      if (!mounted || !_autoMode) return;
+      _autoAdvanceTimer = Timer(const Duration(milliseconds: 0), _cycle);
+    }
+    _cycle();
+  }
+
+  void _stopAutoAdvance() {
+    _autoAdvanceTimer?.cancel();
+    _autoAdvanceTimer = null;
+  }
+
+  @override
+  void dispose() {
+    _navAutoTimer?.cancel();
+    _infoGateTimer?.cancel();
+    _infoCountdownTimer?.cancel();
+    _stopAutoAdvance();
+    super.dispose();
   }
 
   // Wrappers to match UI callback names used in IconButtons
@@ -865,6 +1056,7 @@ class _HomePageState extends State<HomePage> {
     });
     if (_slowMode) {
       debugPrint('🐢 Slow TTS toggled ON → segmented phoneme mode');
+      await widget.tts.activateTurtle();
       // Break the symbol into phonemes or syllables for clarity.
       final symbol = widget.letters[index].symbol;
       final segments = _segmentPhonemes(symbol);
@@ -875,8 +1067,7 @@ class _HomePageState extends State<HomePage> {
       }
     } else {
       debugPrint('🐢 Slow TTS toggled OFF → normal mode');
-      final wpm = _rateWpm.clamp(10, 210);
-      widget.tts.rateWpm = wpm;
+      await widget.tts.deactivateTurtle();
     }
   }
 
@@ -901,6 +1092,9 @@ class _HomePageState extends State<HomePage> {
   // Example settings state
   int _repeats = 2;
   int _delayMs = 2000;
+  int _infoDelayMs = 0; // 0..20000
+  // Example group remains hidden until TTS completes
+  bool _exampleGateOpen = false;
 
   /// Change the number of repeats, min 1, max 10.
   Future<void> _changeRepeats(int next) async {
@@ -933,10 +1127,32 @@ class _HomePageState extends State<HomePage> {
       }
     }
   }
+
+  /// Change Info Delay in ms, min 0, max 20000.
+  Future<void> _changeInfoDelayMs(int next) async {
+    if (next != _infoDelayMs) {
+      debugPrint('InfoDelay change requested: $next ms (was: $_infoDelayMs ms)');
+      setState(() => _infoDelayMs = next);
+      try {
+        await widget.prefs.saveInfoDelayMs(_infoDelayMs);
+        debugPrint('InfoDelay persisted: $_infoDelayMs ms');
+      } catch (e) {
+        debugPrint('InfoDelay persist failed: $e');
+      }
+      _clearInfoCountdown();                      // ← add this
+      _resetInfoGateForCurrentLetter();           // restart gate for current letter
+    } else {
+      debugPrint('InfoDelay unchanged: $_infoDelayMs ms');
+    }
+  }
 }
 
-// [!] Automatically assigning platform `iOS` with version `13.0` on target `Runner` because no platform was specified. Please specify a platform for this target in your Podfile. See `https://guides.cocoapods.org/syntax/podfile.html#platform`.
+// [!] Automatically assigning platform `iOS` with version `13.0` on target `Runner` because no platform was
+// specified. Please specify a platform for this target in your Podfile.
+// See `https://guides.cocoapods.org/syntax/podfile.html#platform`.
 //
-// [!] CocoaPods did not set the base configuration of your project because your project already has a custom config set. In order for CocoaPods integration to work at all, please either set the base configurations of the target `Runner` to `Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig` or include the `Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig` in your build configuration (`Flutter/Release.xcconfig`).
-
-//   00008110-001064683601801E</file>
+// [!] CocoaPods did not set the base configuration of your project because your project already
+// has a custom config set. In order for CocoaPods integration to work at all, please either set the base
+// configurations of the target `Runner` to `Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig`
+// or include the `Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig` in your build
+// configuration (`Flutter/Release.xcconfig`).
