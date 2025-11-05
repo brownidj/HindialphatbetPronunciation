@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:window_size/window_size.dart' as win;
+import 'package:flutter/foundation.dart' show kDebugMode;
 
 import 'features/letters/data/letters_repository.dart';
 import 'features/letters/domain/hindi_letter.dart';
@@ -73,6 +74,48 @@ class MyApp extends StatelessWidget {
   }
 }
 
+// ─────────────────────────────────────────────────────────────
+// Top-level: core mātrā order for Combos mode and ComboItem model
+const List<String> kMatraOrderCore = <String>[
+  '', 'ा', 'ि', 'ी', 'ु', 'ू', 'े', 'ै', 'ो', 'ौ',
+];
+
+// Preferred double-letter romanization for mātrās in Combos mode
+const Map<String, String> kMatraRoman = <String, String>{
+  '':  'a',
+  'ा': 'aa',
+  'ि': 'i',
+  'ी': 'ee',
+  'ु': 'u',
+  'ू': 'oo',
+  'े': 'e',
+  'ै': 'ai',
+  'ो': 'o',
+  'ौ': 'au',
+};
+
+class ComboItem {
+  final String base;        // Devanagari consonant
+  final String matra;       // vowel sign ('' = inherent)
+  final String syllable;    // rendered Devanagari (base+matra)
+  final String vowelKey;    // kept for reference (same as vowelRoman for core set)
+  final String roman;       // full transliteration (e.g., "kee")
+  final String baseRoman;   // bare consonant roman (e.g., "k")
+  final String vowelRoman;  // mātrā roman (e.g., "ee")
+  final String? vowelApprox;// English cue for the vowel (e.g., ee as in "see")
+  const ComboItem({
+    required this.base,
+    required this.matra,
+    required this.syllable,
+    required this.vowelKey,
+    required this.roman,
+    required this.baseRoman,
+    required this.vowelRoman,
+    this.vowelApprox,
+  });
+}
+// ─────────────────────────────────────────────────────────────
+
 class HomePage extends StatefulWidget {
   final List<HindiLetter> letters;
   final TtsService tts;
@@ -87,8 +130,10 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
+
 class _HomePageState extends State<HomePage> {
   bool _isPlaying = false;
+  bool _ttsInProgress = false; // tracks actual engine speaking state
   bool _slowMode = false;
   bool _autoMode = false;
   // After first manual Play, enable auto-play after navigation
@@ -107,6 +152,55 @@ class _HomePageState extends State<HomePage> {
   int _vowelCount = 0;
   int _consonantCount = 0;
   int _rateWpm = 160; // persisted speech rate (WPM), clamped to 10..190
+  int _rememberedNonComboWpm = 160; // user’s preferred WPM outside combos
+
+  ComboItem? _activeCombo;
+
+  /// Snap a value to the nearest 20-WPM step, clamped to [60,220].
+  int _snap20(int x) {
+    final s = ((x + 10) ~/ 20) * 20; // round to nearest 20
+    return s.clamp(60, 220);
+  }
+
+  void _resetPlayUiOnModeChange(String toMode) {
+    if (kDebugMode) {
+      debugPrint('[ModeChange] to=$toMode -> reset _isPlaying=false, _playedOnce=false');
+    }
+    setState(() {
+      _isPlaying = false;;
+      _playedOnce = false; // <-- this is the part that flips the label back to Play
+    });
+  }
+
+  void _setMode(String v) {
+    if (_mode == v) {
+      if (kDebugMode) debugPrint('[ModeChange] ignored (same mode="$v")');
+      return; // <-- crucial: no-op if value unchanged
+    }
+    setState(() {
+      _mode = v;
+      _rebuildVisible();
+      if (_visible.isNotEmpty) {
+        index = _visible.first;
+      }
+    });
+
+    // persist + rate apply (no setState needed here)
+    widget.prefs.saveMode(_mode);
+    _applyEffectiveTtsRateForMode();
+
+    // finally, reset play UI once for this actual change
+    _resetPlayUiOnModeChange(_mode);
+  }
+
+  void _setIsPlaying(bool v, {String from = ''}) {
+    if (kDebugMode) {
+      debugPrint('[PlayLabel] _setIsPlaying(from=$from): ${_isPlaying} -> $v');
+    }
+    if (_isPlaying != v) {
+      setState(() { _isPlaying = v; });
+    }
+  }
 
   @override
   void initState() {
@@ -129,20 +223,31 @@ class _HomePageState extends State<HomePage> {
 
         // Initialize TTS
         await widget.tts.init();
+        await widget.tts.stop(); // ensure no residual native speaking state after hot restart
+        _ttsInProgress = false;
+        _isPlaying = false;
 
         // Load preferences for repeats, delay, and rate
         final r     = await widget.prefs.loadRepeats(def: 2);
         final dMs   = await widget.prefs.loadDelayMs(def: 2000);
         final rWpm  = await widget.prefs.loadRate(def: 160);
+        final rWpmSnapped = _snap20(rWpm);
         final infoMs = await widget.prefs.loadInfoDelayMs(def: 10000); // default 10s on first run
 
         if (mounted) {
           setState(() {
             _repeats  = r.clamp(1, 10);
             _delayMs  = dMs.clamp(500, 5000);
-            _rateWpm  = rWpm.clamp(60, 220);
+            _rateWpm  = rWpmSnapped;
+            _rememberedNonComboWpm = rWpmSnapped;
             _infoDelayMs = infoMs.clamp(0, 20000);                   // ← clamp here
           });
+        }
+
+        // Clean up legacy non-20 values in storage
+        if (rWpm != rWpmSnapped) {
+          await widget.prefs.saveRate(rWpmSnapped);
+          debugPrint('Saved speech rate: $rWpmSnapped WPM (snapped to 20-step)');
         }
 
         // Apply loaded preferences to TTS
@@ -166,6 +271,20 @@ class _HomePageState extends State<HomePage> {
   // Mode: 'vowels', 'consonants', or 'both'
   String _mode = 'both';
 
+  // AppBar title depending on mode
+  String get _modeTitle {
+    switch (_mode) {
+      case 'vowels':
+        return 'Hindi Vowels';
+      case 'consonants':
+        return 'Hindi Consonants';
+      case 'combos':
+        return 'Hindi Combinations';
+      default:
+        return 'Hindi Vowels & Consonants'; // title when mode == 'both'
+    }
+  }
+
   // Rebuild _visible and update counts.
   void _rebuildVisible() {
     _vowelCount = widget.letters
@@ -174,20 +293,25 @@ class _HomePageState extends State<HomePage> {
     _consonantCount = widget.letters
         .where((e) => (e.type ?? '').toLowerCase() == 'consonant')
         .length;
-    final wantVowel = _mode == 'vowels';
-    final wantCons = _mode == 'consonants';
+
+    final wantVowel  = _mode == 'vowels';
+    final wantCons   = _mode == 'consonants';
+    final wantCombos = _mode == 'combos';
+
     _visible = [];
     for (var i = 0; i < widget.letters.length; i++) {
       final t = (widget.letters[i].type ?? '').toLowerCase();
       final isVowel = t == 'vowel';
-      if (_mode == 'both' || (wantVowel && isVowel) || (wantCons && !isVowel)) {
-        _visible.add(i);
-      }
+      final ok =
+          _mode == 'both' ||
+              (wantVowel && isVowel) ||
+              (wantCons && !isVowel) ||
+              (wantCombos && !isVowel); // combos = consonants only
+      if (ok) _visible.add(i);
     }
     if (_visible.isEmpty) {
       _visible = List<int>.generate(widget.letters.length, (i) => i);
     }
-    // Ensure index points to a member of the visible subset
     if (_visible.isNotEmpty) {
       if (!_visible.contains(index)) {
         index = _visible.first;
@@ -243,6 +367,31 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  void _applyEffectiveTtsRateForMode() {
+    try {
+      if (!_slowMode) {
+        if (_mode == 'combos') {
+          // Auto 90 for combos — reflect in UI but DO NOT persist
+          setState(() => _rateWpm = 90);
+          widget.tts.rateWpm = 90;
+          if (kDebugMode) debugPrint('[TTS] combos → 90 WPM (not persisted)');
+        } else {
+          // Restore user’s preferred non-combos rate and persist it
+          final restore = _snap20(_rememberedNonComboWpm);
+          setState(() => _rateWpm = restore);
+          widget.tts.rateWpm = restore;
+          // Option A: persist only non-combos rate
+          widget.prefs.saveRate(restore);
+          if (kDebugMode) debugPrint('[TTS] non-combos → $restore WPM (persisted)');
+        }
+      } else {
+        if (kDebugMode) debugPrint('[TTS] slow=ON, keep turtle rate');
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('Failed to apply rate on mode switch: $e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_visible.isEmpty) {
@@ -263,7 +412,7 @@ class _HomePageState extends State<HomePage> {
             onPressed: () => Scaffold.of(context).openDrawer(),
           ),
         ),
-        title: const Text('Hindi Alphabet'),
+        title: Text(_modeTitle),
       ),
       // Drawer with compact Playback Timing layout (use OPTION_COMPACT_LAYOUT markers to toggle standard vs compact)
       drawer: Drawer(
@@ -297,27 +446,28 @@ class _HomePageState extends State<HomePage> {
                     const Icon(Icons.speed, size: 20),
                     Expanded(
                       child: Slider(
+                        value: _rateWpm.toDouble(),
                         min: 60,
                         max: 220,
-                        divisions: 5,
-                        value: _rateWpm.clamp(60, 220).toDouble(),
+                        divisions: ((220 - 60) / 20).round(), // → 8 divisions for 20 WPM steps
                         label: '$_rateWpm WPM',
-                        onChanged: _isPlaying
-                            ? null
-                            : (v) {
-                          setState(
-                                  () => _rateWpm = v.round().clamp(60, 220));
-                          // Apply live so the user hears the change immediately
-                          widget.tts.rateWpm = _rateWpm;
+                        onChanged: _isPlaying ? null : (v) {
+                          final snap = _snap20(v.round());
+                          setState(() {
+                            _rateWpm = snap;
+                            _rememberedNonComboWpm = snap;
+                          });
+                          widget.tts.rateWpm = snap;
                         },
                         onChangeEnd: (v) async {
-                          final next = v.round().clamp(60, 220);
-                          await widget.prefs.saveRate(next); // ← persist
-                          widget.tts.rateWpm =
-                              next; // ensure engine is in sync
-                          if (mounted) setState(() => _rateWpm = next);
-                          debugPrint(
-                              'Speech rate set to $next WPM (persisted)');
+                          final next = _snap20(v.round());
+                          await widget.prefs.saveRate(next);
+                          if (mounted) {
+                            setState(() {
+                              _rateWpm = next;
+                              _rememberedNonComboWpm = next;
+                            });
+                          }
                         },
                       ),
                     ),
@@ -508,6 +658,116 @@ class _HomePageState extends State<HomePage> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
+            // ✅ switch to Combos screen when selected
+            if (_mode == 'combos') {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.only(left: 8, right: 8),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Include the same Mode selection radio buttons
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6.0, bottom: 6.0),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Tooltip(
+                                message: 'Vowels ($_vowelCount)',
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Radio<String>(
+                                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                                      value: 'vowels',
+                                      groupValue: _mode,
+                                      onChanged: (v) {
+                                        if (v == null) return;
+                                        _setMode(v);
+                                      },
+                                    ),
+                                    const Text('स्वर', style: TextStyle(fontSize: 13)),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Tooltip(
+                                message: 'Consonants ($_consonantCount)',
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Radio<String>(
+                                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                                      value: 'consonants',
+                                      groupValue: _mode,
+                                      onChanged: (v) {
+                                        if (v == null) return;
+                                        _setMode(v);
+                                      },
+                                    ),
+                                    const Text('व्यंजन', style: TextStyle(fontSize: 13)),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Tooltip(
+                                message: 'Both vowels and consonants',
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Radio<String>(
+                                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                                      value: 'both',
+                                      groupValue: _mode,
+                                      onChanged: (v) {
+                                        if (v == null) return;
+                                        _setMode(v);
+                                      },
+                                    ),
+                                    const Text('दोनों', style: TextStyle(fontSize: 13)),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Tooltip(
+                                message: 'Consonant + Vowel combos',
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Radio<String>(
+                                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                                      value: 'combos',
+                                      groupValue: _mode,
+                                      onChanged: (v) {
+                                        if (v == null) return;
+                                        _setMode(v);
+                                      },
+                                    ),
+                                    const Text('संयुक्ताक्षर', style: TextStyle(fontSize: 13)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // Then show the combos-specific layout below the buttons
+                        _buildCombosBody(constraints),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            // 👇 normal screen for vowels/consonants/both
             return SingleChildScrollView(
               padding: const EdgeInsets.only(left: 8, right: 8),
               // padding: const EdgeInsets.only(left: 8, right: 8, bottom: 8),
@@ -536,12 +796,8 @@ class _HomePageState extends State<HomePage> {
                                     value: 'vowels',
                                     groupValue: _mode,
                                     onChanged: (v) {
-                                      setState(() => _mode = v!);
-                                      _rebuildVisible();
-                                      widget.prefs.saveMode(_mode);
-                                      if (_visible.isNotEmpty) {
-                                        setState(() => index = _visible.first);
-                                      }
+                                      if (v == null) return;
+                                      _setMode(v);
                                     },
                                   ),
                                   const Text('स्वर', style: TextStyle(fontSize: 13)),
@@ -560,12 +816,8 @@ class _HomePageState extends State<HomePage> {
                                     value: 'consonants',
                                     groupValue: _mode,
                                     onChanged: (v) {
-                                      setState(() => _mode = v!);
-                                      _rebuildVisible();
-                                      widget.prefs.saveMode(_mode);
-                                      if (_visible.isNotEmpty) {
-                                        setState(() => index = _visible.first);
-                                      }
+                                      if (v == null) return;
+                                      _setMode(v);
                                     },
                                   ),
                                   const Text('व्यंजन', style: TextStyle(fontSize: 13)),
@@ -584,12 +836,8 @@ class _HomePageState extends State<HomePage> {
                                     value: 'both',
                                     groupValue: _mode,
                                     onChanged: (v) {
-                                      setState(() => _mode = v!);
-                                      _rebuildVisible();
-                                      widget.prefs.saveMode(_mode);
-                                      if (_visible.isNotEmpty) {
-                                        setState(() => index = _visible.first);
-                                      }
+                                      if (v == null) return;
+                                      _setMode(v);
                                     },
                                   ),
                                   const Text('दोनों', style: TextStyle(fontSize: 13)),
@@ -608,12 +856,8 @@ class _HomePageState extends State<HomePage> {
                                     value: 'combos',
                                     groupValue: _mode,
                                     onChanged: (v) {
-                                      setState(() => _mode = v!);
-                                      _rebuildVisible();
-                                      widget.prefs.saveMode(_mode);
-                                      if (_visible.isNotEmpty) {
-                                        setState(() => index = _visible.first);
-                                      }
+                                      if (v == null) return;
+                                      _setMode(v);
                                     },
                                   ),
                                   const Text('संयुक्ताक्षर', style: TextStyle(fontSize: 13)),
@@ -683,7 +927,7 @@ class _HomePageState extends State<HomePage> {
                                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                                   ),
                                   Text(
-                                    "Say: ${letter.englishApprox}",
+                                    _buildSayLineSimple(letter),
                                     style: const TextStyle(fontSize: 18),
                                     textAlign: TextAlign.center,
                                   ),
@@ -884,7 +1128,24 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+
+  // Pick the default combo for a consonant: prefer inherent 'a' (no mātrā), else first available.
+  ComboItem? _defaultComboFor(HindiLetter consonant) {
+    final matraRoman = _buildMatraRomanMap(widget.letters);
+    final matraApprox = _buildMatraApproxMap(widget.letters);
+    final list = _buildCombosForConsonant(consonant, matraRoman, matraApprox);
+    // Prefer the inherent 'a' combo if available
+    for (final c in list) {
+      if (c.matra.isEmpty) return c;
+    }
+    return list.isNotEmpty ? list.first : null;
+  }
+
   Future<void> _play() async {
+    if (_ttsInProgress) {
+      debugPrint('TTS already playing; ignoring Play tap');
+      return;
+    }
     // If gate is closed and there is a non-zero Info Delay, wait, then open and continue.
     if (!_infoGateOpen && _infoDelayMs > 0) {
       debugPrint('Play pressed with gate CLOSED -> waiting InfoDelay=$_infoDelayMs ms before reveal + TTS');
@@ -897,26 +1158,61 @@ class _HomePageState extends State<HomePage> {
         _infoGateOpen = true;                       // reveal info
       });
     }
-    if (_isPlaying) {
+    // In combos mode, if no chip selected yet, auto-select the default combo (as if pressed)
+    if (_mode == 'combos' && _activeCombo == null) {
+      final currentLetter = widget.letters[index];
+      final def = _defaultComboFor(currentLetter);
+      if (def != null) {
+        setState(() {
+          _activeCombo = def;
+        });
+        debugPrint('Combos: auto-selected default combo "${def.syllable}"');
+      }
+    }
+    if (_ttsInProgress) {
       debugPrint('TTS already playing; ignoring Play tap');
       return;
     }
+    // Mark playback as in progress only immediately before speaking
     setState(() {
-      _playedOnce = true;
+      _playedOnce = true;   // ensures label becomes Repeat next time
       _isPlaying = true;
+      _ttsInProgress = true;
     });
     try {
-      widget.tts.rateWpm = _rateWpm.clamp(60, 220);
+      if (_slowMode) {
+        if (kDebugMode) {
+          debugPrint('[TTS] apply rate: slow=ON, keep turtle rate (mode=$_mode)');
+        }
+      } else {
+        final int effWpm = (_mode == 'combos') ? 90 : _rateWpm.clamp(60, 220);
+        widget.tts.rateWpm = effWpm;
+        if (kDebugMode) {
+          debugPrint('[TTS] apply rate: slow=OFF, mode=$_mode, rateWpm=$effWpm');
+        }
+      }
       widget.tts.repeats = _repeats;
       widget.tts.gap = Duration(milliseconds: _delayMs);
-    } catch (_) {}
+    } catch (e) {
+      if (kDebugMode) debugPrint('TTS rate/gap setup error: $e');
+    }
 
     try {
       // ⬇️ Unified pre-TTS pause
       debugPrint('Pre-TTS pause: waiting $_delayMs ms before speaking.');
       await Future.delayed(Duration(milliseconds: _delayMs));
 
-      await widget.tts.speakRepeats(widget.letters[index].symbol);
+      // Determine what to speak:
+      // - In combos mode, always speak the selected combo (auto-selected if none).
+      // - Otherwise, speak the current letter's symbol.
+      final currentLetter = widget.letters[index];
+      final bool isCombos = _mode == 'combos';
+      final String speakTarget = isCombos
+          ? (_activeCombo?.syllable ?? currentLetter.symbol)
+          : currentLetter.symbol;
+
+      debugPrint('TTS speak target: "$speakTarget" (mode=$_mode, repeat=$_playedOnce, comboSelected=${_activeCombo != null})');
+      await widget.tts.speakRepeats(speakTarget);
       if (mounted) {
         setState(() => _exampleGateOpen = true); // reveal examples only after TTS
       }
@@ -924,7 +1220,12 @@ class _HomePageState extends State<HomePage> {
       debugPrint('Error during TTS playback: $e');
       debugPrint('$stack');
     } finally {
-      if (mounted) setState(() => _isPlaying = false);
+      if (mounted) {
+        setState(() {
+          _isPlaying = false;
+          _ttsInProgress = false;
+        });
+      }
     }
   }
 
@@ -989,6 +1290,7 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _infoGateOpen = shouldOpen;   // Pronunciation group may show immediately if delay == 0
       _exampleGateOpen = false;     // Example group always closed until TTS completes
+      _activeCombo = null;        // clear selected combo on letter change
     });
   }
 
@@ -1068,6 +1370,15 @@ class _HomePageState extends State<HomePage> {
     } else {
       debugPrint('🐢 Slow TTS toggled OFF → normal mode');
       await widget.tts.deactivateTurtle();
+      try {
+        final int effWpm = (_mode == 'combos') ? 90 : _rateWpm.clamp(60, 220);
+        widget.tts.rateWpm = effWpm;
+        if (kDebugMode) {
+          debugPrint('[TTS] slow OFF → apply rateWpm=$effWpm (mode=$_mode)');
+        }
+      } catch (e) {
+        if (kDebugMode) debugPrint('Failed to apply rate after slow OFF: $e');
+      }
     }
   }
 
@@ -1088,6 +1399,415 @@ class _HomePageState extends State<HomePage> {
     }
     return buffer;
   }
+
+  // Extract exemplar word after "as in ..." and strip quotes.
+  String _asInWord(String raw) {
+    var s = raw.trim();
+    // Find "as in ..." portion case-insensitively
+    final m = RegExp(r'\bas in\b\s+(.+)$', caseSensitive: false).firstMatch(s);
+    s = (m != null ? m.group(1)! : s).trim();
+    // Strip any surrounding quotes from start/end of the exemplar
+    s = s.replaceAll(RegExp(r'''^['"]+|['"]+$'''), '');
+    // Remove any remaining stray quotes inside
+    s = s.replaceAll(RegExp(r'''['"]'''), '');
+    return s.trim();
+  }
+
+  // Build uniform "Say: 'X' as in word" for non-combos modes.
+  String _buildSayLineSimple(HindiLetter letter) {
+    final isCons = (letter.type ?? '').toLowerCase() == 'consonant';
+    final roman = isCons ? _romanBase(letter) : (letter.pronunciation ?? '').trim();
+    final approx = (letter.englishApprox ?? '').trim();
+    final word = _asInWord(approx);
+    return word.isEmpty ? "Say: '$roman'" : "Say: '$roman' as in $word";
+  }
+
+
+// ────────────────── Combos (core-only) helpers ──────────────────
+
+  // Bare roman for a consonant: strip a single trailing 'a' if present (e.g., 'ka' -> 'k')
+  String _romanBase(HindiLetter c) {
+    final t = (c.type ?? '').toLowerCase();
+    final p = (c.pronunciation ?? '').trim();
+    if (t != 'consonant' || p.isEmpty) return p;
+    if (p.endsWith('a') && p.length > 1) {
+      return p.substring(0, p.length - 1);
+    }
+    return p;
+  }
+
+  // Compose the Say: line for combos
+  String _composeSayLine(HindiLetter consonant, ComboItem combo) {
+    final consWord = _asInWord((consonant.englishApprox ?? '').trim());
+    final vowWord  = _asInWord((combo.vowelApprox ?? '').trim());
+
+    final parts = <String>[];
+    parts.add(consWord.isNotEmpty
+        ? "'${combo.baseRoman}' as in $consWord"
+        : "'${combo.baseRoman}'");
+    parts.add(vowWord.isNotEmpty
+        ? "'${combo.vowelRoman}' as in $vowWord"
+        : "'${combo.vowelRoman}'");
+
+    return 'Say: ${parts.join('; ')}';
+  }
+
+  // Map mātrā sign -> preferred double-letter roman (only for vowels present in data)
+  Map<String, String> _buildMatraRomanMap(List<HindiLetter> all) {
+    final map = <String, String>{};
+    for (final v in all.where((l) => (l.type ?? '').toLowerCase() == 'vowel')) {
+      final m = v.dependentForm ?? '';
+      if (kMatraRoman.containsKey(m)) {
+        map[m] = kMatraRoman[m]!;
+      }
+    }
+    // Ensure inherent 'अ' (no mātrā) present
+    map.putIfAbsent('', () => kMatraRoman['']!);
+    return map;
+  }
+
+  // Map mātrā sign -> English approx (from vowel records), with a sensible fallback for inherent 'a'
+  Map<String, String> _buildMatraApproxMap(List<HindiLetter> all) {
+    final map = <String, String>{};
+    for (final v in all.where((l) => (l.type ?? '').toLowerCase() == 'vowel')) {
+      final m = v.dependentForm ?? '';
+      final approx = (v.englishApprox ?? '').trim();
+      if (m.isNotEmpty && approx.isNotEmpty) {
+        map[m] = approx;
+      }
+    }
+    // Try to source inherent 'a' approx from data; otherwise fallback
+    final inherentApprox = all
+        .where((l) => (l.type ?? '').toLowerCase() == 'vowel')
+        .where((l) => (l.dependentForm ?? '') == '' || l.symbol == 'अ')
+        .map((l) => (l.englishApprox ?? '').trim())
+        .firstWhere((s) => s.isNotEmpty, orElse: () => "as in 'umbrella'");
+    map[''] = inherentApprox;
+    return map;
+  }
+
+  List<ComboItem> _buildCombosForConsonant(
+      HindiLetter consonantLetter,
+      Map<String, String> matraRoman,
+      Map<String, String> matraApprox,
+  ) {
+    final out = <ComboItem>[];
+    final baseRoman = _romanBase(consonantLetter);
+    final baseDev   = consonantLetter.symbol;
+    for (final m in kMatraOrderCore) {
+      final vRoman = matraRoman[m];
+      if (vRoman == null) continue; // skip unavailable/unsupported mātrās
+      final syl = '$baseDev$m';
+      final rom = '$baseRoman$vRoman';
+      final vApprox = matraApprox[m];
+      out.add(ComboItem(
+        base: baseDev,
+        matra: m,
+        syllable: syl,
+        vowelKey: vRoman,
+        roman: rom,
+        baseRoman: baseRoman,
+        vowelRoman: vRoman,
+        vowelApprox: vApprox,
+      ));
+    }
+    return out;
+  }
+
+  Future<void> _playCombo(ComboItem combo) async {
+    // If something is already speaking, ignore this tap.
+    if (_ttsInProgress) {
+      debugPrint('TTS already playing (combo); ignoring chip tap for "${combo.syllable}"');
+      return;
+    }
+
+    // Honor Info Delay gate like normal play
+    if (!_infoGateOpen && _infoDelayMs > 0) {
+      debugPrint('Play combo with gate CLOSED -> waiting InfoDelay=$_infoDelayMs ms before reveal + TTS');
+      _infoGateTimer?.cancel();
+      _startInfoCountdown(_infoDelayMs);
+      await Future.delayed(Duration(milliseconds: _infoDelayMs));
+      if (!mounted) return;
+      _clearInfoCountdown();
+      setState(() => _infoGateOpen = true); // show pronunciation group
+    }
+
+    // Configure TTS rate/gap for combos. Do not set playing flags yet.
+    try {
+      if (_slowMode) {
+        if (kDebugMode) debugPrint('[TTS][combo] slow=ON → keep turtle rate');
+      } else {
+        const int comboWpm = 90;
+        widget.tts.rateWpm = comboWpm;
+        if (kDebugMode) debugPrint('[TTS][combo] slow=OFF → set rateWpm=$comboWpm');
+      }
+      widget.tts.repeats = _repeats;
+      widget.tts.gap = Duration(milliseconds: _delayMs);
+    } catch (e) {
+      if (kDebugMode) debugPrint('Error setting TTS params (combo): $e');
+    }
+
+    // Pre-TTS pause (same behavior as normal play)
+    debugPrint('Pre-TTS pause (combo): waiting $_delayMs ms before speaking.');
+    await Future.delayed(Duration(milliseconds: _delayMs));
+
+    // Now we are about to actually speak — flip flags here so Play doesn't disable early.
+    if (!mounted) return;
+    setState(() {
+      _playedOnce = true;     // makes the button label show Repeat next time
+      _isPlaying = true;
+      _ttsInProgress = true;
+      _exampleGateOpen = false; // will open after TTS completes
+    });
+
+    try {
+      final speakTarget = combo.syllable; // always speak the tapped combo
+      debugPrint('TTS speak target (combo): "$speakTarget"');
+      await widget.tts.speakRepeats(speakTarget);
+      if (mounted) {
+        setState(() => _exampleGateOpen = true); // reveal examples only after TTS
+      }
+    } catch (e, stack) {
+      debugPrint('Error during TTS playback (combo): $e');
+      debugPrint('$stack');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isPlaying = false;
+          _ttsInProgress = false;
+        });
+      }
+    }
+  }
+
+  Widget _buildCombosBody(BoxConstraints constraints) {
+    if (_visible.isEmpty) {
+      _rebuildVisible();
+    }
+    final int effectiveIndex = (_visible.isNotEmpty)
+        ? (_visible.contains(index) ? index : _visible.first)
+        : index;
+    final letter = widget.letters[effectiveIndex]; // consonant expected
+    final matraRoman = _buildMatraRomanMap(widget.letters);
+    final matraApprox = _buildMatraApproxMap(widget.letters);
+    final combos = _buildCombosForConsonant(letter, matraRoman, matraApprox);
+
+    final double bigSize = (constraints.maxWidth * 0.22).clamp(56.0, 160.0);
+    final formattedHint = _formatHint(letter.hint);
+    final _btnLabelDebug = _isPlaying ? 'Repeat' : 'Play';
+    if (kDebugMode) {
+      debugPrint('[PlayLabel] build: mode=$_mode, isPlaying=$_isPlaying -> label="$_btnLabelDebug"');
+    }
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(left: 8, right: 8),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: constraints.maxHeight),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Big glyph: show selected combo syllable if chosen, else base consonant
+              Padding(
+                padding: const EdgeInsets.only(top: 18.0, bottom: 16.0),
+                child: Column(
+                  children: [
+                    if (_activeCombo != null && _activeCombo!.matra.isNotEmpty)
+                      ComboGlyphHighlight(
+                        base: letter.symbol,
+                        syllable: _activeCombo!.syllable,
+                        matra: _activeCombo!.matra,
+                        size: bigSize,
+                      )
+                    else
+                      Builder(
+                        builder: (ctx) {
+                          final text = _activeCombo?.syllable ?? letter.symbol;
+                          final style = TextStyle(
+                            fontSize: bigSize,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.black, // hard black for bare consonant
+                            height: 1.0,
+                          );
+                          final tp = TextPainter(
+                            text: TextSpan(text: text, style: style),
+                            textDirection: Directionality.of(ctx),
+                            textAlign: TextAlign.center,
+                          )..layout();
+                          if (kDebugMode) {
+                            debugPrint('[Combos big glyph][bare via painter] size=${tp.size} color=${style.color}');
+                          }
+                          // Center the painted glyph in the available width by using an Align.
+                          return Align(
+                            alignment: Alignment.center,
+                            child: SizedBox(
+                              width: tp.size.width,
+                              height: tp.size.height,
+                              child: CustomPaint(
+                                painter: _BareGlyphPainter(tp, Offset.zero),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+
+              // Combos as chips (tap to play)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                child: Center(
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: combos.map((combo) {
+                      final isSel = _activeCombo?.syllable == combo.syllable;
+                      return ChoiceChip(
+                        label: Text(
+                          combo.syllable,
+                          style: const TextStyle(fontSize: 18),
+                        ),
+                        selected: isSel,
+                        showCheckmark: false,
+                        onSelected: (_) {
+                          setState(() => _activeCombo = combo);
+                          _playCombo(combo);
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              // Group 1 — Pronunciation (after Info gate)
+              Visibility(
+                visible: _infoGateOpen,
+                maintainState: true,
+                maintainAnimation: true,
+                maintainSize: true,
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  margin: const EdgeInsets.symmetric(vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.blueGrey.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    // --- NEW PRONUNCIATION UI for combos ---
+                    children: [
+                      if (_activeCombo != null) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            _activeCombo!.roman,                  // e.g., "kee"
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        // Text(
+                        //   '${_activeCombo!.baseRoman} + ${_activeCombo!.vowelRoman}',  // e.g., "k + ee"
+                        //   textAlign: TextAlign.center,
+                        //   style: const TextStyle(fontSize: 14, fontStyle: FontStyle.italic),
+                        // ),
+                        // const SizedBox(height: 6),
+                        Text(
+                          _composeSayLine(letter, _activeCombo!), // e.g., Say: 'k' … ; 'ee' …
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                        ),
+                      ] else ...[
+                        const Text(
+                          'Tap a combination above to see its transliteration',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 14, fontStyle: FontStyle.italic),
+                        ),
+                      ],
+                      if (formattedHint != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            'Hint: $formattedHint',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 16),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Group 2 — Examples (after TTS)
+              Visibility(
+                visible: _exampleGateOpen,
+                maintainState: true,
+                maintainAnimation: true,
+                maintainSize: true,
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  margin: const EdgeInsets.symmetric(vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    children: [
+                      if (letter.example != null)
+                        Text(
+                          letter.example!,
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                          textAlign: TextAlign.center,
+                        ),
+                      if (letter.dependentForm != null && letter.dependentForm!.trim().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4.0),
+                          child: RichText(
+                            textAlign: TextAlign.center,
+                            text: const TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: 'Dependent form: ',
+                                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.black),
+                                ),
+                                // The actual dependent form for this base consonant is not meaningful here,
+                                // we keep the same field display for consistency with normal mode.
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (letter.dependentFormExample != null &&
+                          letter.dependentFormExample!.trim().isNotEmpty &&
+                          letter.dependentFormExample!.toLowerCase() != 'none' &&
+                          letter.dependentFormExample! != 'None.')
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4.0),
+                          child: Text(
+                            'Example: ${letter.dependentFormExample}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+// Highlights the mātrā by rendering the full combo in red, then "knocking out"
+// the base consonant using the background color so the diacritic stands out.
+
+
+
 
   // Example settings state
   int _repeats = 2;
@@ -1144,6 +1864,147 @@ class _HomePageState extends State<HomePage> {
     } else {
       debugPrint('InfoDelay unchanged: $_infoDelayMs ms');
     }
+  }
+}
+
+
+/// Renders a large combo with the mātrā highlighted:
+/// - bottom: full combo (consonant + mātrā) in red
+/// - top: bare consonant in black, aligned so the consonant bodies overlap.
+/// Left-side mātrā (ि) uses right-alignment; all others use left-alignment.
+class ComboGlyphHighlight extends StatelessWidget {
+  final String base;       // consonant, e.g., "क"
+  final String syllable;   // full combo, e.g., "कि"
+  final String matra;      // mātrā, e.g., "ि" or "ा" ("" for inherent a)
+  final double size;
+
+  const ComboGlyphHighlight({
+    super.key,
+    required this.base,
+    required this.syllable,
+    required this.matra,
+    required this.size,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // Only 'ि' (U+093F) is pre-base in our core set.
+    const String leftMatra = '\u093F';
+    final bool isLeftMatra = matra == leftMatra;
+
+    final textStyle = TextStyle(
+      fontSize: size,
+      height: 1.0,
+      fontWeight: FontWeight.w700,
+    );
+    final redStyle = textStyle.copyWith(color: Colors.red);
+    final blackStyle = textStyle.copyWith(color: Colors.black);
+
+    // Prepare painters
+    final textDir = Directionality.of(context);
+    final basePainter = TextPainter(
+      text: TextSpan(text: base, style: blackStyle), // force BLACK for base consonant
+      textDirection: textDir,
+    )..layout();
+    final comboPainter = TextPainter(
+      text: TextSpan(text: syllable, style: redStyle),
+      textDirection: textDir,
+    )..layout();
+
+    // Horizontal sizing: use the larger width, then align to left/right edge
+    final double maxWidth = basePainter.size.width > comboPainter.size.width
+        ? basePainter.size.width
+        : comboPainter.size.width;
+
+    // Baseline metrics
+    final baseLM = basePainter.computeLineMetrics().first;
+    final comboLM = comboPainter.computeLineMetrics().first;
+
+    // Choose a common baseline Y within our box so both baselines coincide
+    final baselineY = baseLM.baseline > comboLM.baseline ? baseLM.baseline : comboLM.baseline;
+
+    // Compute y offsets so that baseline of each text sits at baselineY
+    final double baseDy = baselineY - baseLM.baseline;
+    final double comboDy = baselineY - comboLM.baseline;
+
+    // Compute resulting heights (bottom extents) and pick max as box height
+    final double baseBottom = baseDy + basePainter.height;
+    final double comboBottom = comboDy + comboPainter.height;
+    final double boxHeight = baseBottom > comboBottom ? baseBottom : comboBottom;
+
+    // Horizontal edge alignment: right edge for left-side matra (ि), left edge otherwise
+    final bool alignRight = isLeftMatra;
+    final double baseDx = alignRight ? (maxWidth - basePainter.width) : 0.0;
+    final double comboDx = alignRight ? (maxWidth - comboPainter.width) : 0.0;
+
+    if (kDebugMode) {
+      debugPrint('[ComboGlyphHighlight] isLeftMatra=${matra == '\u093F'} '
+          'baseColor=${Colors.black} comboColor=${Colors.red} '
+          'defaultTextColor=${DefaultTextStyle.of(context).style.color}');
+    }
+
+    return Align(
+      alignment: Alignment.center,
+      child: SizedBox(
+        width: maxWidth,
+        height: boxHeight,
+        child: CustomPaint(
+          painter: _ComboGlyphPainter(
+            basePainter: basePainter,
+            comboPainter: comboPainter,
+            baseOffset: Offset(baseDx, baseDy),
+            comboOffset: Offset(comboDx, comboDy),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComboGlyphPainter extends CustomPainter {
+  final TextPainter basePainter;
+  final TextPainter comboPainter;
+  final Offset baseOffset;
+  final Offset comboOffset;
+
+  _ComboGlyphPainter({
+    required this.basePainter,
+    required this.comboPainter,
+    required this.baseOffset,
+    required this.comboOffset,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Draw full combo (red) first
+    comboPainter.paint(canvas, comboOffset);
+    // Draw base consonant (black) on top
+    basePainter.paint(canvas, baseOffset);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ComboGlyphPainter oldDelegate) {
+    return oldDelegate.basePainter.text != basePainter.text ||
+           oldDelegate.comboPainter.text != comboPainter.text ||
+           oldDelegate.baseOffset != baseOffset ||
+           oldDelegate.comboOffset != comboOffset;
+  }
+}
+
+class _BareGlyphPainter extends CustomPainter {
+  final TextPainter painter;
+  final Offset offset;
+
+  _BareGlyphPainter(this.painter, this.offset);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    painter.paint(canvas, offset);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BareGlyphPainter old) {
+    return old.painter.text != painter.text || old.offset != offset;
   }
 }
 
