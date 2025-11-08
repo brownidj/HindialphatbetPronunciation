@@ -1,7 +1,8 @@
 name: hindi_alphabet
-description: Hindi alphabet learning app (Flutter port)
+description: Hindi alphabet pronunciation app
+organization: com.topository
 publish_to: "none"
-version: 0.1.0+1
+version: 0.1.1
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -31,8 +32,9 @@ flutter:
   uses-material-design: true
 
   assets:
-    - data/letters.yaml
     - assets/images/
+    - data/letters.yaml
+    - data/combinations.yaml
     - assets/keys/google_tts_key.json
 
   fonts:

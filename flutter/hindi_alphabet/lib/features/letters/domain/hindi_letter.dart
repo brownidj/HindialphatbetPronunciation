@@ -24,7 +24,19 @@ class HindiLetter {
   });
 
   String? get imageFileName {
-    if (exampleNounSlug == null || exampleTranslitSlug == null) return null;
-    return 'assets/images/${exampleNounSlug!}_${exampleTranslitSlug!}.png';
+    // Try noun+translit first (e.g., pomegranate_anar.png), then translit, then noun.
+    final t = exampleTranslitSlug?.trim();
+    final n = exampleNounSlug?.trim();
+
+    if (n != null && n.isNotEmpty && t != null && t.isNotEmpty) {
+      return 'assets/images/${n}_${t}.png';
+    }
+    if (t != null && t.isNotEmpty) {
+      return 'assets/images/${t}.png';
+    }
+    if (n != null && n.isNotEmpty) {
+      return 'assets/images/${n}.png';
+    }
+    return null;
   }
 }

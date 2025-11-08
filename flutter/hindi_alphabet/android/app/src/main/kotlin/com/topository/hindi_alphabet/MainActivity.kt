@@ -1,4 +1,4 @@
-package com.example.hindi_alphabet
+package com.topository.hindi_alphabet
 
 import io.flutter.embedding.android.FlutterActivity
 

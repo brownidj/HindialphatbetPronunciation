@@ -1,0 +1,1414 @@
+का:
+  word: "काला"
+  transliteration: "kaalaa"
+  ipa: "/ˈkaːlaː/"
+  meaning: "black"
+
+कि:
+  word: "किताब"
+  transliteration: "kitaab"
+  ipa: "/kɪˈt̪aːb/"
+  meaning: "book"
+
+की:
+  word: "की"
+  transliteration: "kii"
+  ipa: "/kiː/"
+  meaning: "of / belonging to"
+
+कु:
+  word: "कुत्ता"
+  transliteration: "kuttaa"
+  ipa: "/ˈkʊt̪ːaː/"
+  meaning: "dog"
+
+कू:
+  word: "कूड़ा"
+  transliteration: "kooda"
+  ipa: "/ˈkuːɽaː/"
+  meaning: "garbage / trash"
+
+के:
+  word: "केला"
+  transliteration: "kelaa"
+  ipa: "/ˈkeːlaː/"
+  meaning: "banana"
+
+कै:
+  word: "कैसा"
+  transliteration: "kaisa"
+  ipa: "/ˈkɛːsaː/"
+  meaning: "how / what kind"
+
+को:
+  word: "कोरा"
+  transliteration: "koraa"
+  ipa: "/ˈkoːɾaː/"
+  meaning: "blank / empty"
+
+कौ:
+  word: "कौआ"
+  transliteration: "kauaa"
+  ipa: "/ˈkɔːwaː/"
+  meaning: "crow"
+
+खा:
+  word: "खाना"
+  transliteration: "khaanaa"
+  ipa: "/ˈkʰaːnaː/"
+  meaning: "food / to eat"
+
+खि:
+  word: "खिरकी"
+  transliteration: "khirki"
+  ipa: "/kʰɪˈɽkiː/"
+  meaning: "window"
+
+खी:
+  word: "खीरा"
+  transliteration: "kheeraa"
+  ipa: "/ˈkʰiːɾaː/"
+  meaning: "cucumber"
+
+खु:
+  word: "खुशी"
+  transliteration: "khushi"
+  ipa: "/kʰʊˈʃiː/"
+  meaning: "happiness"
+
+खू:
+  word: "खून"
+  transliteration: "khoon"
+  ipa: "/kʰuːn/"
+  meaning: "blood"
+
+खे:
+  word: "खेल"
+  transliteration: "khel"
+  ipa: "/kʰeːl/"
+  meaning: "game / play"
+
+खै:
+  word: "खैनी"
+  transliteration: "khaini"
+  ipa: "/ˈkʰɛn̪iː/"
+  meaning: "chewing tobacco"
+
+खो:
+  word: "खोना"
+  transliteration: "khonaa"
+  ipa: "/ˈkʰoːnaː/"
+  meaning: "to lose (something)"
+
+खौ:
+  word: "खौफ"
+  transliteration: "khauf"
+  ipa: "/kʰɔːf/"
+  meaning: "fear / dread"
+
+
+गा:
+  word: "गाना"
+  transliteration: "gaanaa"
+  meaning: "song / to sing"
+
+गि:
+  word: "गिरना"
+  transliteration: "girnaa"
+  meaning: "to fall"
+
+गी:
+  word: "गीला"
+  transliteration: "giilaa"
+  meaning: "wet"
+
+गु:
+  word: "गुलाब"
+  transliteration: "gulaab"
+  meaning: "rose"
+
+गू:
+  word: "गूंज"
+  transliteration: "goonj"
+  meaning: "echo"
+
+गे:
+  word: "गेहूं"
+  transliteration: "gehun"
+  meaning: "wheat"
+
+गै:
+  word: "गैस"
+  transliteration: "gais"
+  meaning: "gas"
+
+गो:
+  word: "गोली"
+  transliteration: "goli"
+  meaning: "bullet / pill / marble"
+
+गौ:
+  word: "गौरा"
+  transliteration: "gauraa"
+  meaning: "fair-skinned / fair-colored"
+
+
+घा:
+  word: "घाट"
+  transliteration: "ghaat"
+  meaning: "riverbank steps"
+
+घि:
+  word: "घिसना"
+  transliteration: "ghisnaa"
+  meaning: "to rub / wear down"
+
+घी:
+  word: "घी"
+  transliteration: "ghii"
+  meaning: "clarified butter"
+
+घु:
+  word: "घुड़सवार"
+  transliteration: "ghudasavaar"
+  meaning: "horse rider"
+
+घू:
+  word: "घूरना"
+  transliteration: "ghoornnaa"
+  meaning: "to stare"
+
+घे:
+  word: "घेरा"
+  transliteration: "gheeraa"
+  meaning: "circle / enclosure"
+
+घै:
+  word: "घैंट"
+  transliteration: "ghaint"
+  meaning: "awesome / impressive"  # common in Punjabi-influenced colloquial Hindi
+
+घो:
+  word: "घोड़ा"
+  transliteration: "ghodaa"
+  meaning: "horse"
+
+घौ:
+  word: "घौंसला"
+  transliteration: "ghausaalaa"
+  meaning: "nest"
+
+# Note: ङ-series mostly does not start words in modern Hindi; skipped per Option 1.
+ङा:
+  word: "गङ्गा"
+  transliteration: "gangaa"
+  meaning: "the Ganga (classical spelling; modern: गंगा)"
+  position: "inside"
+
+ङि:
+  word: "अङ्क"
+  transliteration: "ank"
+  meaning: "number / digit (classical spelling; modern: अंक)"
+  position: "inside"
+
+ङी:
+  word: "अङ्गीकार"
+  transliteration: "angeekaar"
+  meaning: "acceptance / adoption (classical; modern: अंगीकार)"
+  position: "inside"
+
+ङु:
+  word: "अङ्गुली"
+  transliteration: "anguli"
+  meaning: "finger (classical; modern: उंगली)"
+  position: "inside"
+
+ङू:
+  word: "अङ्गूर"
+  transliteration: "angoor"
+  meaning: "grapes (classical; modern: अंगूर)"
+  position: "inside"
+
+चा:
+  word: "चावल"
+  transliteration: "chaaval"
+  meaning: "rice"
+
+चि:
+  word: "चिड़िया"
+  transliteration: "chirriyaa"
+  meaning: "bird"
+
+ची:
+  word: "चींटी"
+  transliteration: "chiinti"
+  meaning: "ant"
+
+चु:
+  word: "चुम्बक"
+  transliteration: "chumbak"
+  meaning: "magnet"
+
+चू:
+  word: "चूना"
+  transliteration: "chuuna"
+  meaning: "lime / chalk"
+
+चे:
+  word: "चेहरा"
+  transliteration: "chehraa"
+  meaning: "face"
+
+चै:
+  word: "चैम"
+  transliteration: "chaim"
+  meaning: "chai blend (vernacular, tea context)"
+
+चो:
+  word: "चोट"
+  transliteration: "chot"
+  meaning: "injury / wound"
+
+चौ:
+  word: "चौक"
+  transliteration: "chauk"
+  meaning: "town square / plaza"
+
+
+छा:
+  word: "छाता"
+  transliteration: "chaataa"
+  meaning: "umbrella"
+
+छि:
+  word: "छिड़कना"
+  transliteration: "chhidaknaa"
+  meaning: "to sprinkle"
+
+छी:
+  word: "छींक"
+  transliteration: "chhiink"
+  meaning: "sneeze"
+
+छु:
+  word: "छुपाना"
+  transliteration: "chhupaanaa"
+  meaning: "to hide"
+
+छू:
+  word: "छूना"
+  transliteration: "chhoonaa"
+  meaning: "to touch"
+
+छे:
+  word: "छेद"
+  transliteration: "ched"
+  meaning: "hole / puncture"
+
+छै:
+  word: "छैला"
+  transliteration: "chhailaa"
+  meaning: "stylish young man (colloquial)"
+
+छो:
+  word: "छोटा"
+  transliteration: "chhotaa"
+  meaning: "small / young"
+
+
+छौ:
+  word: "छौंक"
+  transliteration: "chhaunk"
+  meaning: "tempering (in cooking)"
+
+जा:
+  word: "जाना"
+  transliteration: "jaanaa"
+  meaning: "to go"
+
+जि:
+  word: "जितना"
+  transliteration: "jitnaa"
+  meaning: "as much as / as many as"
+
+जी:
+  word: "जी"
+  transliteration: "jii"
+  meaning: "polite yes / respectful address"
+
+जु:
+  word: "जुराब"
+  transliteration: "juraab"
+  meaning: "sock"
+
+जू:
+  word: "जूता"
+  transliteration: "jootaa"
+  meaning: "shoe"
+
+जे:
+  word: "जेब"
+  transliteration: "jeb"
+  meaning: "pocket"
+
+जै:
+  word: "जैसा"
+  transliteration: "jaisaa"
+  meaning: "like / similar to"
+
+जो:
+  word: "जोड़ा"
+  transliteration: "jodaa"
+  meaning: "pair / couple"
+
+जौ:
+  word: "जौ"
+  transliteration: "jau"
+  meaning: "barley"
+
+झा:
+  word: "झाड़ू"
+  transliteration: "jhaadoo"
+  meaning: "broom"
+
+झी:
+  word: "झींगा"
+  transliteration: "jhingaa"
+  meaning: "prawn / shrimp"
+
+झु:
+  word: "झुकना"
+  transliteration: "jhuknaa"
+  meaning: "to bend / to bow"
+
+झू:
+  word: "झूला"
+  transliteration: "jhoolaa"
+  meaning: "swing"
+
+झे:
+  word: "झेंपना"
+  transliteration: "jhenpnaa"
+  meaning: "to feel shy / embarrassed"
+
+# Note: झै-series has no common starting words in colloquial Hindi (skipped, option 1)
+झै:
+  word: "झैं-झैं"
+  transliteration: "jhain-jhain"
+  meaning: "sizzling/crackling sound (onomatopoeia)"
+  position: "inside"
+
+झो:
+  word: "झोंपड़ी"
+  transliteration: "jhompadi"
+  meaning: "hut"
+
+
+# Note: झौ-series has no common starting words in colloquial Hindi (skipped, option 1)
+
+टा:
+  word: "टमाटर"
+  transliteration: "tamaatar"
+  meaning: "tomato"
+
+टि:
+  word: "टिकट"
+  transliteration: "tikat"
+  meaning: "ticket"
+
+टी:
+  word: "टीम"
+  transliteration: "tiim"
+  meaning: "team"
+
+टु:
+  word: "टुकड़ा"
+  transliteration: "tukadaa"
+  meaning: "piece / fragment"
+
+टू:
+  word: "टूटा"
+  transliteration: "tootaa"
+  meaning: "broken"
+
+टे:
+  word: "टेबल"
+  transliteration: "tebal"
+  meaning: "table"
+
+टै:
+  word: "टैक्सी"
+  transliteration: "taiksi"
+  meaning: "taxi"
+
+टो:
+  word: "टोपी"
+  transliteration: "topi"
+  meaning: "hat / cap"
+
+# Note: टौ-series has no common starting words in colloquial Hindi (skipped, option 1)
+टौ:
+  word: "नॉट-आउट"
+  transliteration: "not-out"
+  meaning: "not out (cricket term; loan blend)"
+  position: "inside"
+
+ठा:
+  word: "ठाठ"
+  transliteration: "thaath"
+  meaning: "style / pomp"
+
+ठि:
+  word: "ठिठुरना"
+  transliteration: "thithurna"
+  meaning: "to shiver from cold"
+
+ठी:
+  word: "ठीक"
+  transliteration: "theek"
+  meaning: "okay / correct"
+
+ठु:
+  word: "ठुड्डी"
+  transliteration: "thuddi"
+  meaning: "chin"
+
+ठू:
+  word: "ठूँठ"
+  transliteration: "thooth"
+  meaning: "tree stump"
+
+ठे:
+  word: "ठेला"
+  transliteration: "thelaa"
+  meaning: "handcart / street cart"
+
+# Note: ठै-series has no common starting words in colloquial Hindi (skipped, option 1)
+
+ठो:
+  word: "थोड़ा"
+  transliteration: "thodaa"
+  meaning: "a little / some"
+
+
+# Note: ठौ-series has no common starting words in colloquial Hindi (skipped, option 1)
+
+डा:
+  word: "डाक"
+  transliteration: "daak"
+  meaning: "mail / post"
+
+डि:
+  word: "डिब्बा"
+  transliteration: "dibbaa"
+  meaning: "box / container"
+
+डी:
+  word: "डीज़ल"
+  transliteration: "dizal"
+  meaning: "diesel"
+
+डु:
+  word: "डुबकी"
+  transliteration: "dubki"
+  meaning: "a dive / dip"
+
+डू:
+  word: "डूबना"
+  transliteration: "doobnaa"
+  meaning: "to sink / to drown"
+
+डे:
+  word: "डेरा"
+  transliteration: "deraa"
+  meaning: "camp / settlement"
+
+डै:
+  word: "डैडी"
+  transliteration: "daidi"
+  meaning: "dad (colloquial loan)"
+
+डो:
+  word: "डोसा"
+  transliteration: "dosa"
+  meaning: "dosa (South Asian crepe)"
+
+# Note: डौ-series has no common starting words in colloquial Hindi (skipped, option 1)
+तौ:
+  word: "इतौ-उतौ"
+  transliteration: "itau–utau"
+  meaning: "here and there (colloquial rhyme pair/regional)"
+  position: "inside"
+
+डौ:
+  word: "गोडाउन"
+  transliteration: "godaaun"
+  meaning: "warehouse / godown (loan)"
+  position: "inside"
+
+ढा:
+  word: "ढाल"
+  transliteration: "dhaal"
+  meaning: "shield / slope"
+
+# Note: ढि-series has no widely used everyday word starting with this combination (skipped, option 1)
+
+ढी:
+  word: "ढीला"
+  transliteration: "dhiilaa"
+  meaning: "loose"
+
+ढु:
+  word: "ढूँढना"
+  transliteration: "dhoondhnaa"
+  meaning: "to search / to look for"
+
+ढे:
+  word: "ढेर"
+  transliteration: "dher"
+  meaning: "a pile / a lot"
+
+# Note: ढै-series has no common starting words in colloquial Hindi (skipped, option 1)
+
+ढो:
+  word: "ढोल"
+  transliteration: "dhol"
+  meaning: "drum (traditional)"
+
+# Note: ढौ-series has no common starting words in colloquial Hindi (skipped, option 1)
+
+
+# Note: ण-series does not produce everyday starting words in modern Hindi (per Option A, skipped)
+
+ता:
+  word: "ताला"
+  transliteration: "taalaa"
+  meaning: "lock"
+
+ति:
+  word: "तितली"
+  transliteration: "titli"
+  meaning: "butterfly"
+
+ती:
+  word: "तीन"
+  transliteration: "tiin"
+  meaning: "three"
+
+तु:
+  word: "तुलसी"
+  transliteration: "tulasi"
+  meaning: "holy basil"
+
+तू:
+  word: "तू"
+  transliteration: "too"
+  meaning: "you (informal singular)"
+
+ते:
+  word: "तेज"
+  transliteration: "tej"
+  meaning: "sharp / bright / fast"
+
+तै:
+  word: "तैरना"
+  transliteration: "tairnaa"
+  meaning: "to swim"
+
+तो:
+  word: "तोता"
+  transliteration: "totaa"
+  meaning: "parrot"
+
+था:
+  word: "था"
+  transliteration: "thaa"
+  meaning: "was (masc.)"
+
+थि:
+  word: "थिरकना"
+  transliteration: "thiraknaa"
+  meaning: "to sway / dance lightly"
+
+थी:
+  word: "थी"
+  transliteration: "thii"
+  meaning: "was (fem.)"
+
+# Note: थु-series has no common starting words in colloquial Hindi (skipped, option 1)
+
+थू:
+  word: "थूक"
+  transliteration: "thook"
+  meaning: "spit"
+
+थे:
+  word: "थे"
+  transliteration: "the"
+  meaning: "were (plural)"
+
+# Note: थै-series and थो-series have no everyday distinct forms (skipped, option 1)
+
+# Note: थौ-series skipped (option 1)
+
+दा:
+  word: "दाल"
+  transliteration: "daal"
+  meaning: "lentils / pulse soup"
+
+दि:
+  word: "दिन"
+  transliteration: "din"
+  meaning: "day"
+
+दी:
+  word: "दीया"
+  transliteration: "diyaa"
+  meaning: "lamp"
+
+दु:
+  word: "दुश्मन"
+  transliteration: "dushman"
+  meaning: "enemy"
+
+दू:
+  word: "दूध"
+  transliteration: "doodh"
+  meaning: "milk"
+
+दे:
+  word: "देना"
+  transliteration: "denaa"
+  meaning: "to give"
+
+# Note: दै-series has no everyday starting forms (skipped, option 1)
+दै:
+  word: "मैदान"
+  transliteration: "maidaan"
+  meaning: "field / ground"
+  position: "inside"
+
+दो:
+  word: "दो"
+  transliteration: "do"
+  meaning: "two"
+
+दौ:
+  word: "दौड़"
+  transliteration: "daud"
+  meaning: "run / race"
+
+धा:
+  word: "धागा"
+  transliteration: "dhaagaa"
+  meaning: "thread"
+
+# Note: धि-series has no common starting words (skipped, option 1)
+धि:
+  word: "बंधनियाँ"
+  transliteration: "bandhaniyaan"
+  meaning: "tie-dye patterns (regional/plural)"
+  position: "inside"
+
+धी:
+  word: "धीमा"
+  transliteration: "dhiimaa"
+  meaning: "slow"
+
+धु:
+  word: "धुआँ"
+  transliteration: "dhuan"
+  meaning: "smoke"
+
+धू:
+  word: "धूप"
+  transliteration: "dhoop"
+  meaning: "sunlight / incense"
+
+# Note: धे-series has no common starting forms (skipped, option 1)
+धे:
+  word: "कंधे"
+  transliteration: "kandhe"
+  meaning: "shoulders"
+  position: "final"
+
+धै:
+  word: "धैर्य"
+  transliteration: "dhairya"
+  meaning: "patience"
+
+धो:
+  word: "धोना"
+  transliteration: "dhonaa"
+  meaning: "to wash"
+
+# Note: धौ-series has no everyday starting forms (skipped, option 1)
+
+ना:
+  word: "ना"
+  transliteration: "naa"
+  meaning: "no / tag particle"
+
+नि:
+  word: "नदी"
+  transliteration: "nadi"
+  meaning: "river"
+
+नी:
+  word: "नींद"
+  transliteration: "niind"
+  meaning: "sleep"
+
+नु:
+  word: "नुकीला"
+  transliteration: "nukiilaa"
+  meaning: "pointed / sharp"
+
+नू:
+  word: "नूडल्स"
+  transliteration: "noodals"
+  meaning: "noodles"
+
+ने:
+  word: "नेता"
+  transliteration: "neta"
+  meaning: "leader"
+
+नै:
+  word: "नैना"
+  transliteration: "nainaa"
+  meaning: "eyes (poetic)"
+
+नो:
+  word: "नोट"
+  transliteration: "not"
+  meaning: "note (money / written note)"
+
+
+नौ:
+  word: "नौ"
+  transliteration: "nau"
+  meaning: "nine"
+
+पा:
+  word: "पानी"
+  transliteration: "paani"
+  meaning: "water"
+
+पि:
+  word: "पिता"
+  transliteration: "pita"
+  meaning: "father"
+
+पी:
+  word: "पीना"
+  transliteration: "piinaa"
+  meaning: "to drink"
+
+पु:
+  word: "पुल"
+  transliteration: "pul"
+  meaning: "bridge"
+
+पू:
+  word: "पूजा"
+  transliteration: "poojaa"
+  meaning: "worship / prayer ritual"
+
+पे:
+  word: "पेड़"
+  transliteration: "ped"
+  meaning: "tree"
+
+पै:
+  word: "पैसा"
+  transliteration: "paisa"
+  meaning: "money"
+
+पो:
+  word: "पोता"
+  transliteration: "potaa"
+  meaning: "grandson"
+
+पौ:
+  word: "पौधा"
+  transliteration: "paudhaa"
+  meaning: "plant"
+
+फा:
+  word: "फल"
+  transliteration: "phal"
+  meaning: "fruit"
+
+फि:
+  word: "फिल्म"
+  transliteration: "film"
+  meaning: "film / movie"
+
+फी:
+  word: "फीका"
+  transliteration: "feekaa"
+  meaning: "bland / dull"
+
+फु:
+  word: "फुर्ती"
+  transliteration: "phurti"
+  meaning: "agility / quickness"
+
+फू:
+  word: "फूल"
+  transliteration: "phool"
+  meaning: "flower"
+
+फे:
+  word: "फेरना"
+  transliteration: "phernaa"
+  meaning: "to turn / rotate / stir"
+
+फै:
+  word: "फैसला"
+  transliteration: "phaislaa"
+  meaning: "decision"
+
+फो:
+  word: "फोन"
+  transliteration: "phon"
+  meaning: "phone"
+
+फौ:
+  word: "फौज"
+  transliteration: "fauj"
+  meaning: "army"
+
+बा:
+  word: "बात"
+  transliteration: "baat"
+  meaning: "matter / topic / statement"
+
+बि:
+  word: "बिल्ली"
+  transliteration: "billi"
+  meaning: "cat"
+
+बी:
+  word: "बीज"
+  transliteration: "biij"
+  meaning: "seed"
+
+बु:
+  word: "बुज़ुर्ग"
+  transliteration: "buzurg"
+  meaning: "elder / senior person"
+
+बू:
+  word: "बूंद"
+  transliteration: "boond"
+  meaning: "drop (of liquid)"
+
+बे:
+  word: "बेटा"
+  transliteration: "betaa"
+  meaning: "son"
+
+बै:
+  word: "बैठना"
+  transliteration: "baithnaa"
+  meaning: "to sit"
+
+बो:
+  word: "बोना"
+  transliteration: "bonaa"
+  meaning: "to sow (seeds)"
+
+बौ:
+  word: "बौना"
+  transliteration: "baunaa"
+  meaning: "dwarf / short person"
+
+भा:
+  word: "भाषा"
+  transliteration: "bhaashaa"
+  meaning: "language"
+
+भि:
+  word: "भिखारी"
+  transliteration: "bhikaari"
+  meaning: "beggar"
+
+भी:
+  word: "भीगना"
+  transliteration: "bheegnaa"
+  meaning: "to get wet"
+
+भु:
+  word: "भुना"
+  transliteration: "bhunaa"
+  meaning: "roasted"
+
+भू:
+  word: "भूख"
+  transliteration: "bhookh"
+  meaning: "hunger"
+
+भे:
+  word: "भेड़"
+  transliteration: "bhed"
+  meaning: "sheep"
+
+भै:
+  word: "भय"
+  transliteration: "bhay"
+  meaning: "fear"
+
+भो:
+  word: "भोला"
+  transliteration: "bhola"
+  meaning: "innocent / simple"
+
+भौ:
+  word: "भौंचक्का"
+  transliteration: "bhaunchakka"
+  meaning: "astonished / taken aback"
+
+मा:
+  word: "मछली"
+  transliteration: "machhli"
+  meaning: "fish"
+
+मि:
+  word: "मिठाई"
+  transliteration: "mithaai"
+  meaning: "sweet (dessert)"
+
+मी:
+  word: "मीठा"
+  transliteration: "meethaa"
+  meaning: "sweet (taste)"
+
+मु:
+  word: "मुद्रा"
+  transliteration: "mudraa"
+  meaning: "currency / gesture"
+
+मू:
+  word: "मूली"
+  transliteration: "mooli"
+  meaning: "radish"
+
+मे:
+  word: "मेरा"
+  transliteration: "meraa"
+  meaning: "my / mine"
+
+मै:
+  word: "मैना"
+  transliteration: "mainaa"
+  meaning: "myna (bird)"
+
+मो:
+  word: "मोटा"
+  transliteration: "motaa"
+  meaning: "fat / thick"
+
+
+मौ:
+  word: "मौजा"
+  transliteration: "maujaa"
+  meaning: "fun / enjoyment"
+
+या:
+  word: "याद"
+  transliteration: "yaad"
+  meaning: "memory / remember"
+
+# Note: यि-series has no common starting words in colloquial Hindi (skipped, option 1)
+यि:
+  word: "नयी"
+  transliteration: "nayi"
+  meaning: "new (feminine)"
+  position: "final"
+
+# Note: यी-series has no common starting words in colloquial Hindi (skipped, option 1)
+यी:
+  word: "लगीं"
+  transliteration: "lageen"
+  meaning: "stuck/attached (fem. plural ending)"
+  position: "final"
+
+यु:
+  word: "युवा"
+  transliteration: "yuvaa"
+  meaning: "youth / young"
+
+यू:
+  word: "यूनानी"
+  transliteration: "yoonaani"
+  meaning: "Greek"
+
+ये:
+  word: "ये"
+  transliteration: "ye"
+  meaning: "these (pronoun)"
+
+यो:
+  word: "योग"
+  transliteration: "yog"
+  meaning: "yoga / union"
+
+यौ:
+  word: "यौवन"
+  transliteration: "yauvan"
+  meaning: "youth"
+
+रा:
+  word: "रास्ता"
+  transliteration: "raastaa"
+  meaning: "road / way"
+
+रि:
+  word: "रिश्ता"
+  transliteration: "rishtaa"
+  meaning: "relationship"
+
+री:
+  word: "रीढ़"
+  transliteration: "reedh"
+  meaning: "spine"
+
+रु:
+  word: "रुचि"
+  transliteration: "ruchi"
+  meaning: "interest (liking)"
+
+रू:
+  word: "रूई"
+  transliteration: "rui"
+  meaning: "cotton"
+
+रे:
+  word: "रेत"
+  transliteration: "ret"
+  meaning: "sand"
+
+# Note: रै-series has limited common everyday starters; skipped (option 1)
+रै:
+  word: "परैशानी"
+  transliteration: "pareshaani"
+  meaning: "trouble/worry (colloquial spelling variant)"
+  position: "inside"
+
+रो:
+  word: "रोना"
+  transliteration: "ronaa"
+  meaning: "to cry"
+
+रौ:
+  word: "रौंदना"
+  transliteration: "raundnaa"
+  meaning: "to trample"
+
+ला:
+  word: "लाल"
+  transliteration: "laal"
+  meaning: "red"
+
+लि:
+  word: "लिखना"
+  transliteration: "likhnaa"
+  meaning: "to write"
+
+ली:
+  word: "लीची"
+  transliteration: "liichi"
+  meaning: "lychee"
+
+लु:
+  word: "लुंगी"
+  transliteration: "lungi"
+  meaning: "lungi (garment)"
+
+लू:
+  word: "लूट"
+  transliteration: "loot"
+  meaning: "loot / plunder"
+
+ले:
+  word: "लेना"
+  transliteration: "lenaa"
+  meaning: "to take"
+
+लै:
+  word: "लैपटॉप"
+  transliteration: "laipatop"
+  meaning: "laptop"
+
+लो:
+  word: "लोग"
+  transliteration: "log"
+  meaning: "people"
+
+लौ:
+  word: "लौकी"
+  transliteration: "lauki"
+  meaning: "bottle gourd"
+
+वा:
+  word: "वादा"
+  transliteration: "waada"
+  meaning: "promise"
+
+वि:
+  word: "विचार"
+  transliteration: "wichaar"
+  meaning: "thought / idea"
+
+# For वी, render with 'w' per your choice B (va→wa), keeping long vowel 'ii' as 'ii'
+वी:
+  word: "वीर"
+  transliteration: "wiir"
+  meaning: "brave / hero"
+
+# Note: वु-series has no common starting words (skipped, option 1)
+वु:
+  word: "वुमन"
+  transliteration: "wuman"
+  meaning: "woman (loan word)"
+  position: "inside"
+
+# Note: वू-series has no common starting words (skipped, option 1)
+वू:
+  word: "स्क्रू"
+  transliteration: "skru"
+  meaning: "screw (loan word; final syllable 'वू' sound sequence)"
+  position: "final"
+
+वे:
+  word: "वे"
+  transliteration: "we"
+  meaning: "they (pronoun)"
+
+वै:
+  word: "वैसा"
+  transliteration: "waisaa"
+  meaning: "like that / such"
+
+
+वो:
+  word: "वो"
+  transliteration: "wo"
+  meaning: "that / he / she (pronoun)"
+
+# Note: वौ-series has no common starting words (skipped, option 1)
+
+शा:
+  word: "शाम"
+  transliteration: "shaam"
+  meaning: "evening"
+
+शि:
+  word: "शिक्षा"
+  transliteration: "shikshaa"
+  meaning: "education"
+
+शी:
+  word: "शीशा"
+  transliteration: "sheeshaa"
+  meaning: "glass / mirror"
+
+शु:
+  word: "शुरू"
+  transliteration: "shuru"
+  meaning: "to start / begin"
+
+शू:
+  word: "शून्य"
+  transliteration: "shoonya"
+  meaning: "zero"
+
+शे:
+  word: "शेर"
+  transliteration: "sher"
+  meaning: "lion"
+
+शै:
+  word: "शैतान"
+  transliteration: "shaitaan"
+  meaning: "devil / naughty"
+
+शो:
+  word: "शोर"
+  transliteration: "shor"
+  meaning: "noise"
+
+शौ:
+  word: "शौक"
+  transliteration: "shauk"
+  meaning: "hobby / interest"
+
+# Note: ष-series rarely begins everyday Hindi words; per Option A, skipped
+षि:
+  word: "कृषि"
+  transliteration: "krishi"
+  meaning: "agriculture"
+  position: "inside"
+
+षे:
+  word: "विशेष"
+  transliteration: "vishesh"
+  meaning: "special"
+  position: "inside"
+
+सा:
+  word: "साबुन"
+  transliteration: "saabun"
+  meaning: "soap"
+
+सि:
+  word: "सिक्का"
+  transliteration: "sikkaa"
+  meaning: "coin"
+
+सी:
+  word: "सीढ़ी"
+  transliteration: "seedhi"
+  meaning: "stairs / ladder"
+
+सु:
+  word: "सुबह"
+  transliteration: "subah"
+  meaning: "morning"
+
+सू:
+  word: "सूई"
+  transliteration: "sui"
+  meaning: "needle"
+
+से:
+  word: "सेब"
+  transliteration: "seb"
+  meaning: "apple"
+
+सै:
+  word: "सैनिक"
+  transliteration: "sainik"
+  meaning: "soldier"
+
+सो:
+  word: "सोना"
+  transliteration: "sonaa"
+  meaning: "to sleep / gold"
+
+सौ:
+  word: "सौ"
+  transliteration: "sau"
+  meaning: "hundred"
+
+हा:
+  word: "हाथ"
+  transliteration: "haath"
+  meaning: "hand"
+
+हि:
+  word: "हिंदी"
+  transliteration: "hindi"
+  meaning: "Hindi (language)"
+
+ही:
+  word: "हीरा"
+  transliteration: "heeraa"
+  meaning: "diamond"
+
+हु:
+  word: "हुनर"
+  transliteration: "hunar"
+  meaning: "skill / talent"
+
+हू:
+  word: "हूँ"
+  transliteration: "hoon"
+  meaning: "am (1st person singular)"
+
+हे:
+  word: "हेलमेट"
+  transliteration: "helmet"
+  meaning: "helmet"
+
+है:
+  word: "है"
+  transliteration: "hai"
+  meaning: "is (present tense marker)"
+
+हो:
+  word: "होना"
+  transliteration: "honaa"
+  meaning: "to be / become"
+
+हौ:
+  word: "हौसला"
+  transliteration: "hausla"
+  meaning: "courage"
+
+क्षा:
+  word: "क्षमा"
+  transliteration: "kshamaa"
+  meaning: "forgiveness"
+
+क्षि:
+  word: "क्षितिज"
+  transliteration: "kshitij"
+  meaning: "horizon"
+
+क्षे:
+  word: "क्षेत्र"
+  transliteration: "kshetra"
+  meaning: "region / field"
+
+# Note: क्षी/क्षु/क्षू/क्षै/क्षो/क्षौ as everyday starters are uncommon; skipped per Option 1
+क्षी:
+  word: "क्षीण"
+  transliteration: "kshiin"
+  meaning: "waned / diminished (learned/Sanskritic)"
+  position: "inside"
+
+क्षु:
+  word: "क्षुधा"
+  transliteration: "kshudhaa"
+  meaning: "hunger (learned/Sanskritic)"
+  position: "inside"
+
+त्रा:
+  word: "त्रास"
+  transliteration: "traas"
+  meaning: "fear / distress"
+
+त्रि:
+  word: "त्रिकोण"
+  transliteration: "trikon"
+  meaning: "triangle"
+
+त्रु:
+  word: "त्रुटि"
+  transliteration: "truti"
+  meaning: "error"
+
+त्रै:
+  word: "त्रैमासिक"
+  transliteration: "traimaasik"
+  meaning: "quarterly"
+
+त्रे:
+  word: "त्रेता"
+  transliteration: "tretaa"
+  meaning: "the Treta era"
+
+# Note: त्री/त्रू/त्रो/त्रौ uncommon as everyday starters; skipped per Option 1
+त्रो:
+  word: "मित्रों"
+  transliteration: "mitron"
+  meaning: "friends (vocative plural)"
+  position: "final"
+
+ज्ञा:
+  word: "ज्ञान"
+  transliteration: "gyaan"
+  meaning: "knowledge"
